@@ -133,35 +133,35 @@ const FIREBASE_API_KEY = 'AIzaSyBphBLTqDG5nMZq095RJkOHqZICRjBe3yk';
 const MAIN_SITE = 'https://YOUR-MAIN-SITE.com/';   // your main website (for the menu links and the quote button)
 const site = p => MAIN_SITE.includes('YOUR-') ? '#' : MAIN_SITE.replace(/\/?$/, '/') + p;
 document.querySelectorAll('header a[href]').forEach(a => { const h = a.getAttribute('href'); if (h === 'pricing.php') a.setAttribute('href', './'); else a.setAttribute('href', site(h)); });
-let CFG = {grip:10, edge:5, glue:15, gap:3, tf:1, tuck:13, ear:.7};   // replaced by the published values on load
+let CFG = {margin:0, glue:15, tuck:15, cap_gap:4, glue_gap:0, tf:1, ear:.7};   // replaced by the published values on load
 const esc = t => String(t).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 const $ = id => document.getElementById(id);
 const fmt = (n, d=0) => Number(n).toLocaleString('en-US', {minimumFractionDigits:d, maximumFractionDigits:d});
 
 /* ============ DRAWING ============ */
-function draw(r) {
-  const c = CFG, o = r.im.best, s = o.sheet, g = c.gap, T = r.im.T, unitW = r.im.unitW, L = r.L, W = r.W, H = r.H;
-  const R = (a, b, da, db, cls) => o.rot
-    ? `<rect class="${cls}" x="${c.edge + b}" y="${c.grip + a}" width="${db}" height="${da}"/>`
-    : `<rect class="${cls}" x="${c.edge + a}" y="${c.grip + b}" width="${da}" height="${db}"/>`;
-  const txt = (a, b, t, fs, cls) => { const x = o.rot ? c.edge + b : c.edge + a, y = o.rot ? c.grip + a : c.grip + b; return `<text class="${cls}" x="${x}" y="${y}" font-size="${fs}" text-anchor="middle" dominant-baseline="middle">${t}</text>`; };
+// d = {sheet, m (montage result), L, W, H in mm}. Boxes in a column interlock: each box adds one flap length.
+function draw(d) {
+  const g = CFG, s = d.sheet, m = d.m, L = d.L, W = d.W, H = d.H, G = g.glue, fl = W + g.tuck, off = g.margin;
+  const f = Math.max(s.w, s.h) / 500;
+  const R = (x, y, dx, dy, cls) => m.rot
+    ? `<rect class="${cls}" x="${off + y}" y="${off + x}" width="${dy}" height="${dx}"/>`
+    : `<rect class="${cls}" x="${off + x}" y="${off + y}" width="${dx}" height="${dy}"/>`;
+  const txt = (x, y, t, fs, cls) => { const px = m.rot ? off + y : off + x, py = m.rot ? off + x : off + y; return `<text class="${cls}" x="${px}" y="${py}" font-size="${fs * f}" text-anchor="middle" dominant-baseline="middle">${t}</text>`; };
   let cnt = 0;
   let v = `<svg viewBox="-4 -4 ${s.w + 8} ${s.h + 8}"><rect class="sh" x="0" y="0" width="${s.w}" height="${s.h}"/>`;
-  v += `<rect class="gr" x="0" y="0" width="${s.w}" height="${c.grip}"/><text class="tp" x="${s.w/2}" y="${c.grip/2}" font-size="6" text-anchor="middle" dominant-baseline="middle">Gripper edge</text>`;
-  v += `<rect class="us" x="${c.edge}" y="${c.grip}" width="${s.w - 2*c.edge}" height="${s.h - c.grip - c.edge}"/>`;
-  for (let k = 0; k < o.cols; k++) {
-    const a0 = k * (unitW + g);
-    const G = c.glue;
-    v += R(a0 + G, 0, L, T, 'tg') + txt(a0 + G + L/2, T/2, 'Lid + tuck', 7, 'tl');                                    // top lid + tuck (front panel, first box)
-    for (let j = 0; j < o.rows; j++) {
-      const b0 = T + j * (H + g);
-      v += R(a0, b0, unitW, H, 'bx');
+  v += R(0, 0, m.netX, m.netY, 'us');
+  for (let k = 0; k < m.u; k++) {
+    const y0 = k * (m.t + g.glue_gap);
+    for (let j = 0; j < m.q; j++) {
+      const x0 = fl + j * (m.p + g.cap_gap);
+      v += R(x0 - fl, y0 + G, fl, L, 'tg');                     // top lid + tuck (front panel)
+      v += R(x0, y0, H, m.t, 'bx');                             // the box laid flat
+      v += R(x0 + H, y0 + G + L + W, fl, L, 'tg');              // bottom lid + tuck (back panel)
       cnt++;
-      v += txt(a0 + G + L/2, b0 + H*.3, cnt, 20, 'tn');
-      [['Front', G + L/2], ['Side', G + L + W/2], ['Back', G + L + W + L/2], ['Side', G + 2*L + W + W/2]].forEach(([nm, cx]) => v += txt(a0 + cx, b0 + H*.65, nm, 6.5, 'tp'));
-      for (const d of [G, G+L, G+L+W, G+2*L+W]) v += R(a0 + d - .3, b0, .6, H, 'ln');   // panel folds
+      v += txt(x0 + H * .45, y0 + G + L / 2, cnt, 20, 'tn');
+      [['Front', G + L / 2], ['Side', G + L + W / 2], ['Back', G + L + W + L / 2], ['Side', G + 2 * L + W + W / 2]].forEach(([nm, cy]) => v += txt(x0 + H * .8, y0 + cy, nm, 6.5, 'tp'));
+      for (const e of [G, G + L, G + L + W, G + 2 * L + W]) v += R(x0, y0 + e - .3, H, .6, 'ln');   // panel folds
     }
-    v += R(a0 + G + L + W, T + o.rows*H + (o.rows-1)*g, L, T, 'tg') + txt(a0 + G + L + W + L/2, T + o.rows*H + (o.rows-1)*g + T/2, 'Lid + tuck', 7, 'tl'); // bottom lid + tuck (back panel, last box)
   }
   return v + '</svg>';
 }
@@ -178,18 +178,16 @@ async function loadPublic() {
 }
 
 /* ===== CALC START: the published table already contains the selling rates (profit folded in per quantity tier) ===== */
-function imposeBox(L, W, H) {
-  const g = PUB.geo, gap = g.gap, T = W * g.tf + g.tuck, unitW = 2 * (L + W) + g.glue;
+// Montage (the owner's method). Sizes in mm.
+function montage(L, W, H, sh) {
+  const g = PUB.geo, t = 2 * (L + W) + g.glue, p = H + W + g.tuck, extra = W + g.tuck;
   let best = null;
-  for (const s of PUB.sheets) {
-    const a = s.w - 2 * g.edge, b = s.h - g.grip - g.edge;
-    for (const rot of [0, 1]) {
-      const A = rot ? b : a, B = rot ? a : b;
-      const cols = Math.floor((A + gap) / (unitW + gap)), rows = Math.floor((B - 2 * T + gap) / (H + gap));
-      if (cols < 1 || rows < 1) continue;
-      const ups = cols * rows, area = s.w * s.h;
-      if (!best || ups > best.ups || (ups === best.ups && area < best.area)) best = {ups, cols, rows, rot, sheet: s, area, T, unitW};
-    }
+  for (const rot of [0, 1]) {
+    const a = (rot ? sh.h : sh.w) - 2 * g.margin, b = (rot ? sh.w : sh.h) - 2 * g.margin;
+    const q = Math.floor((a - extra + g.cap_gap) / (p + g.cap_gap)), u = Math.floor((b + g.glue_gap) / (t + g.glue_gap));
+    if (q < 1 || u < 1) continue;
+    const ups = q * u;
+    if (!best || ups > best.ups) best = {ups, q, u, rot, p, t, extra, netX: q * p + extra + (q - 1) * g.cap_gap, netY: t * u + (u - 1) * g.glue_gap};
   }
   return best;
 }
@@ -200,29 +198,33 @@ function calcPublic(i) {
   if (!paper || !col || !coat) return {error: 'Please complete all fields.'};
   if (!(L >= 10 && W >= 10 && H >= 10 && L <= 400 && W <= 400 && H <= 400)) return {error: 'Enter length, width and height between 1 and 40 cm.'};
   if (!(qty >= c.min_qty)) return {error: `Minimum quantity is ${c.min_qty} boxes.`};
-  const im = imposeBox(L, W, H);
-  if (!im) return {error: 'This size does not fit on our quarter sheet. Please contact us for a custom quote.'};
   const t = c.tiers.find(x => qty >= x.from && (x.to === null || x.to === undefined || qty <= x.to));
   if (!t) return {error: 'Please contact us for a quote on this quantity.'};
-  const ups = im.ups, SL = im.sheet.w / 10, SW = im.sheet.h / 10, plates = col.plates, k = t.r;
-  const M0 = qty / ups + r.makeready + Math.ceil(qty / ups * r.waste_pct / 100);   // sheets (سحبات)
-  const M = Math.max(M0, r.min_sheets);                                           // minimum run
-  const K = t.ton[paper.id] * SL * SW * paper.gsm / 1e10;                         // price of one sheet
-  const cr = t.coat[coat.id];
-  let total = M * K + plates * k.plate + M * k.print_per_colour * plates + (col.pantone ? plates * k.pantone_extra : 0)
-    + (coat.type === 'area' ? SL * SW * cr / r.area_div * M : M * cr)
-    + k.die_tool + M * k.die_per_sheet + Math.max(qty, r.min_glue) * k.glue_per_box;
-  for (const id of String(i.svc || '').split(',')) { const s = t.svc[id.trim()]; if (s) total += s.fixed + s.per_sheet * M; }
-  if (c.transport_on && i.tr && String(i.tr) !== '0') total += k.transport;
-  const unit = Math.ceil(total / qty * 100 - 1e-9) / 100;
-  return {qty, unit, price: Math.round(unit * qty), ups,
-          layout: {cols: im.cols, rows: im.rows, rot: im.rot, sheet: im.sheet, T: im.T, unitW: im.unitW}};
+  const k = t.r, plates = col.plates, cr = t.coat[coat.id], svcIds = String(i.svc || '').split(',').map(x => x.trim()).filter(x => t.svc[x]);
+  let best = null;
+  for (const sh of c.sheets) {                                   // try every sheet size, keep the cheapest
+    const im = montage(L, W, H, sh);
+    if (!im) continue;
+    const ups = im.ups, SL = sh.w / 10, SW = sh.h / 10, sr = t.sheets[sh.id];
+    const M0 = qty / ups + r.makeready + Math.ceil(qty / ups * r.waste_pct / 100);   // sheets (سحبات)
+    const M = Math.max(M0, r.min_sheets);                                           // minimum run
+    const K = t.ton[paper.id] * SL * SW * paper.gsm / 1e10;                         // price of one sheet
+    let total = M * K + plates * sr.plate + M * sr.print_per_colour * plates + (col.pantone ? plates * k.pantone_extra : 0)
+      + (coat.type === 'area' ? SL * SW * cr.rate / r.area_div * M : M * cr.by[sh.id])
+      + sr.die_tool + M * sr.die_per_sheet + Math.max(qty, r.min_glue) * k.glue_per_box;
+    for (const id of svcIds) total += t.svc[id][sh.id].tool + t.svc[id][sh.id].per * M;
+    if (c.transport_on && i.tr && String(i.tr) !== '0') total += k.transport;
+    if (!best || total < best.total - 1e-9 || (Math.abs(total - best.total) <= 1e-9 && ups > best.ups)) best = {total, ups, sh, im};
+  }
+  if (!best) return {error: 'This size does not fit on our sheets. Please contact us for a custom quote.'};
+  const unit = Math.ceil(best.total / qty * 100 - 1e-9) / 100;
+  return {qty, unit, price: Math.round(unit * qty), ups: best.ups, layout: Object.assign({sheet: best.sh}, best.im)};
 }
 /* ===== CALC END ===== */
 
 async function init() {
   if (FIREBASE_PROJECT.includes('YOUR-')) { $('unit').innerHTML = '<span class="err">Set FIREBASE_PROJECT and FIREBASE_API_KEY at the top of the script (see README).</span>'; return; }
-  try { PUB = await loadPublic(); }
+  try { PUB = await loadPublic(); if (PUB.v !== 2) throw new Error('old price table'); }
   catch (e) { $('unit').innerHTML = '<span class="err">Could not load prices, please try again later.</span>'; return; }
   CFG = PUB.geo;
   const fill = (id, list, sel) => $(id).innerHTML = list.map(x => `<option value="${esc(x.id)}"${x.id === sel ? ' selected' : ''}>${esc(x.name)}</option>`).join('');
@@ -246,14 +248,13 @@ function show(r) {
     $('total').textContent = '—'; $('unit').innerHTML = '<span class="err">' + r.error + '</span>'; $('res').innerHTML = '';
     $('svg').innerHTML = ''; $('layNote').textContent = ''; return;
   }
-  const y = r.layout, d = {im: {best: {cols: y.cols, rows: y.rows, rot: y.rot, sheet: y.sheet}, T: y.T, unitW: y.unitW},
-    L: +$('l').value * 10, W: +$('w').value * 10, H: +$('h').value * 10, ups: r.ups};
+  const y = r.layout, d = {sheet: y.sheet, m: y, L: +$('l').value * 10, W: +$('w').value * 10, H: +$('h').value * 10};
   $('total').textContent = fmt(r.price) + ' EGP';
   $('unit').textContent = fmt(r.unit, 2) + ' EGP per box × ' + fmt(r.qty) + ' boxes';
-  $('res').innerHTML = `<table><tr><td>Boxes per quarter sheet</td><td>${r.ups} (${y.cols} × ${y.rows}) on ${y.sheet.n} cm</td></tr>
+  $('res').innerHTML = `<table><tr><td>Boxes per sheet</td><td>${r.ups} (${y.q} × ${y.u}) on the ${y.sheet.n} cm sheet</td></tr>
     <tr><td>Box size (L × W × H)</td><td>${fx(d.L/10)} × ${fx(d.W/10)} × ${fx(d.H/10)} cm</td></tr></table>
     <p><a class="btn" href="${site('contact.php')}" style="text-decoration:none">Request this quote</a></p>`;
-  $('layNote').textContent = `Each numbered rectangle is one box laid flat (${fmt(y.unitW/10, 1)} cm wide, ${fx(d.H/10)} cm high). Pink = the lid + tuck flap: only the first and last box of each column carry it, the boxes in between fit into each other. Layout: ${y.cols} column(s) × ${y.rows} box(es) = ${r.ups} boxes on one ${y.sheet.n} cm sheet.`;
+  $('layNote').textContent = `Each numbered rectangle is one box laid flat. Pink = the lid + tuck flap; neighbouring boxes interlock, so each extra box in a column adds one flap length. Layout: ${y.q} × ${y.u} = ${r.ups} boxes on the ${y.sheet.n} cm sheet (net die size ${fx(y.netX/10)} × ${fx(y.netY/10)} cm).`;
   $('svg').innerHTML = draw(d);
 }
 
