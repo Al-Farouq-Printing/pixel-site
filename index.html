@@ -310,7 +310,7 @@ const MY = () => { try { return JSON.parse(localStorage.getItem('pixel_my_orders
 const saveMY = l => { try { localStorage.setItem('pixel_my_orders', JSON.stringify(l.slice(0, 30))); } catch (e) {} renderMy(); };
 function renderMy() {
   const l = MY(); $('myCard').classList.toggle('hide', !l.length);
-  $('myList').innerHTML = l.map(o => `<div style="display:flex;gap:10px;align-items:center;justify-content:space-between;padding:10px 0;border-top:1px solid var(--line)"><div><b>${esc(o.title)}</b><div class="lbl">${esc(o.cname)} · ${fmt(o.total)} جنيه</div></div>`
+  $('myList').innerHTML = l.map(o => `<div style="display:flex;gap:10px;align-items:center;justify-content:space-between;padding:10px 0;border-top:1px solid var(--line)"><div><b>${esc(o.title)}</b><div class="lbl">${esc(o.cname)}</div></div>`
     + (o.done ? '<span class="ok">✔ اتأكد وراح للمدير</span>' : `<button class="btn" data-id="${esc(o.id)}">العميل أكد</button>`) + '</div>').join('');
   $('myList').querySelectorAll('button[data-id]').forEach(b => b.onclick = () => confirmOrder(b.dataset.id, b));
 }
@@ -357,8 +357,8 @@ function show(r) {
     $('svg').innerHTML = ''; $('layNote').textContent = ''; return;
   }
   const y = r.layout, d = {sheet: y.sheet, m: y, L: +$('l').value * 10, W: +$('w').value * 10, H: +$('h').value * 10};
-  $('total').textContent = fmt(r.price) + ' جنيه';
-  $('unit').textContent = fmt(r.unit, 2) + ' جنيه للعلبة × ' + fmt(r.qty) + ' علبة';
+  $('total').textContent = fmt(r.qty) + ' علبة';
+  $('unit').textContent = 'الطلب جاهز للإرسال. السعر بيظهر لقسم الحسابات بس.';
   $('res').innerHTML = `<table><tr><td>العلب في الفرخ</td><td>${r.ups} (${y.q} × ${y.u}) على فرخ ${y.sheet.n} سم</td></tr>
     <tr><td>مقاس العلبة</td><td>${fx(d.L/10)} × ${fx(d.W/10)} × ${fx(d.H/10)} سم</td></tr></table>`;
   $('layNote').textContent = `كل مستطيل مرقم = علبة مفرودة. الوردي = الغطا ولسان القفل، والعلب اللي جنب بعض بتدخل في بعض فكل علبة زيادة بتضيف طول غطا واحد. المنتجة: ${y.q} × ${y.u} = ${r.ups} علبة على فرخ ${y.sheet.n} سم (صافي السكينة ${fx(y.netX/10)} × ${fx(y.netY/10)} سم).`;
