@@ -1,9 +1,9 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="ar" dir="rtl">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Pricing – Pixel</title>
+<title>Pixel – المبيعات</title>
 <style>
 :root{--bg:#ebebee;--card:#e2e2e6;--field:#f1f1f3;--line:#d3d3d8;--text:#1d1d22;--muted:#6b6b75;--red:#d4163c;--red-d:#b01030}
 @media (prefers-color-scheme:dark){:root{--bg:#17171a;--card:#232327;--field:#2c2c31;--line:#3a3a40;--text:#f2f2f4;--muted:#9a9aa5}}
@@ -21,8 +21,8 @@ h1{font-size:26px;margin:10px 0 22px}
 .card{background:var(--card);border-radius:14px;padding:22px;margin-bottom:24px}
 .card h2{margin:0 0 14px;font-size:20px}
 label{display:block;font-size:12px;color:var(--muted);margin:14px 0 6px}
-input,select{width:100%;background:var(--field);border:1px solid var(--line);border-radius:8px;padding:11px;font-size:14px;color:var(--text);font-family:inherit}
-input:focus,select:focus{outline:2px solid var(--red);outline-offset:-1px}
+input,select,textarea{width:100%;background:var(--field);border:1px solid var(--line);border-radius:8px;padding:11px;font-size:14px;color:var(--text);font-family:inherit}
+input:focus,select:focus,textarea:focus{outline:2px solid var(--red);outline-offset:-1px}
 .row3{display:grid;grid-template-columns:repeat(3,1fr);gap:12px}
 .lbl{font-size:12px;color:var(--muted)}
 .price{font-size:42px;font-weight:800;color:var(--red);line-height:1.1;margin:4px 0}
@@ -56,6 +56,7 @@ details summary{cursor:pointer;font-weight:700;font-size:16px}
 .fp{position:absolute;box-sizing:border-box;background:#f1e7d6;border:1px solid rgba(0,0,0,.35)}
 .fp.art{background:var(--art) center/cover no-repeat}.fp.flap{background:#e6d9c0}.fp.glue{background:#ddd0b6}
 .modes{margin:0 0 12px}
+.hide{display:none}#login{max-width:420px;margin:40px auto}.ok{color:#0a8a3c}
 #svc label,#trBox label{display:flex;align-items:center;gap:10px;margin:8px 0;font-size:14px;color:var(--text)}#svc input,#trBox input{width:auto}
 .fp.tuck{border-radius:14px 14px 0 0}.fp.tuckb{border-radius:0 0 14px 14px}
 .dm{position:absolute;bottom:4px;left:50%;transform:translateX(-50%);background:rgba(255,255,255,.9);color:#111;padding:1px 6px;border-radius:4px;font-weight:700;font-size:11px;white-space:nowrap}
@@ -72,51 +73,78 @@ details summary{cursor:pointer;font-weight:700;font-size:16px}
 </head>
 <body>
 <header>
-  <!-- replace this header with your site's own header include -->
-  <a class="logo" href="index.php" style="text-decoration:none"><b>p</b>ixel</a>
-  <nav><a href="index.php">Home</a><a href="about.php">About</a><a href="categories.php">Categories ▾</a><a href="portfolio.php">Portfolio</a><a href="contact.php">Contact Us</a><a href="pricing.php" class="on">Pricing</a></nav>
-  <a class="btn" href="contact.php" style="text-decoration:none">Get a quote</a>
+  <div class="logo"><b>p</b>ixel <span class="lbl" style="font-size:14px;font-weight:600">المبيعات</span></div>
+  <div id="who" class="lbl"></div>
+  <button class="btn" id="logoutBtn" style="display:none;background:var(--muted)">خروج</button>
 </header>
 
-<main>
-<h1>Pricing</h1>
+<div id="login" class="card">
+  <h2>دخول المبيعات</h2>
+  <label>الإيميل</label><input id="lEmail" type="email" dir="ltr">
+  <label>كلمة السر</label><input id="lPass" type="password" dir="ltr">
+  <p><button class="btn" id="loginBtn">دخول</button></p>
+  <div id="loginErr" class="err"></div>
+</div>
+
+<main id="app" class="hide">
+<h1>حاسبة الأسعار وتسجيل الطلب</h1>
+<div class="card" id="custCard">
+  <h2>العميل</h2>
+  <label>اختار العميل</label><select id="cust"></select>
+  <div id="newCust" class="hide">
+    <label>اسم الشركة</label><input id="cName">
+    <label>العنوان</label><input id="cAddr">
+    <label>مسؤول المشتريات</label><input id="cContact">
+    <label>التليفون</label><input id="cPhone" type="tel" dir="ltr">
+    <label>طريقة الدفع</label><input id="cPay" placeholder="مثال: آجل شهر">
+  </div>
+</div>
 <div class="grid">
   <div class="card" style="grid-area:pv">
-    <h2>Your box in 3D</h2>
-    <div class="views modes" id="modes"><button data-m="closed" class="on">Closed</button><button data-m="flat">Open (unfolded)</button></div>
+    <h2>شكل العلبة</h2>
+    <div class="views modes" id="modes"><button data-m="closed" class="on">مقفولة</button><button data-m="flat">مفتوحة (مفرودة)</button></div>
     <div class="stage" id="stage"><div id="box"></div><div id="flat"></div></div>
     <div class="chips" id="chips"></div>
-    <div class="views" id="views"><button data-v="front">Front</button><button data-v="side">Side</button><button data-v="top">Top</button><button id="spinBtn">Spin</button></div>
-    <label>Upload your design (JPG / PNG)</label>
+    <div class="views" id="views"><button data-v="front">وش</button><button data-v="side">جنب</button><button data-v="top">فوق</button><button id="spinBtn">لف</button></div>
+    <label>ارفع التصميم للمعاينة (JPG / PNG)</label>
     <input id="art" type="file" accept="image/*">
-    <label>Apply design to</label>
-    <select id="artMode"><option value="front">Front only</option><option value="all">All sides</option></select>
-    <div class="lbl" style="margin-top:10px">Preview only – our team checks your artwork before printing. Drag the box to rotate it.</div>
+    <label>حط التصميم على</label>
+    <select id="artMode"><option value="front">الوش بس</option><option value="all">كل الجوانب</option></select>
+    <div class="lbl" style="margin-top:10px">معاينة بس. اسحب العلبة بصباعك عشان تلفها.</div>
   </div>
   <div class="card" style="grid-area:fm">
-    <h2>Box price calculator</h2>
-    <label>Paper type</label><select id="paper"></select>
-    <label>Quantity</label><input id="qty" type="number" step="100" value="1000">
+    <h2>حاسبة سعر العلبة</h2>
+    <label>نوع الورق</label><select id="paper"></select>
+    <label>الكمية</label><input id="qty" type="number" step="100" value="1000">
     <div class="row3">
-      <div><label>Length (cm)</label><input id="l" type="number" step="0.1" value="6"></div>
-      <div><label>Width (cm)</label><input id="w" type="number" step="0.1" value="4"></div>
-      <div><label>Height (cm)</label><input id="h" type="number" step="0.1" value="10"></div>
+      <div><label>الطول (سم)</label><input id="l" type="number" step="0.1" value="6"></div>
+      <div><label>العرض (سم)</label><input id="w" type="number" step="0.1" value="4"></div>
+      <div><label>الارتفاع (سم)</label><input id="h" type="number" step="0.1" value="10"></div>
     </div>
-    <label>Printing</label><select id="colors"></select>
-    <label>Protective layer</label><select id="coat"></select>
-      <label>Box services</label><div id="svc"></div>
-      <div id="trWrap" style="display:none"><label>Delivery</label><div id="trBox"><label><input type="checkbox" id="tr"> Delivery · نقل</label></div></div>
+    <label>الطباعة</label><select id="colors"></select>
+    <label>طبقة الحماية</label><select id="coat"></select>
+      <label>خدمات العلبة</label><div id="svc"></div>
+      <div id="trWrap" style="display:none"><label>النقل</label><div id="trBox"><label><input type="checkbox" id="tr"> نقل</label></div></div>
   </div>
   <div class="card" style="grid-area:pr">
-    <div class="lbl">Your price</div>
+    <div class="lbl">السعر</div>
     <div class="price" id="total">—</div>
     <div id="unit" style="font-size:15px"></div>
     <div id="res"></div>
   </div>
 </div>
 
+<div class="card" id="sendCard">
+  <h2>إرسال الطلب للفريق</h2>
+  <label>اسم الطلب (اختياري)</label><input id="oTitle">
+  <label>المطلوب بالتفصيل / ملاحظات</label><textarea id="oNotes" rows="3"></textarea>
+  <label>ملفات الطلب: تصميم، PDF، إكسيل (لحد 10 ميجا للملف)</label><input id="oFiles" type="file" multiple>
+  <p><button class="btn" id="sendBtn" disabled>تأكيد الطلب وإرساله للمدير</button></p>
+  <div id="sendMsg" class="lbl"></div>
+</div>
+
 <div class="card">
-  <h2>Layout on the quarter sheet</h2>
+  <h2>المنتجة على الفرخ</h2>
   <div class="lbl" id="layNote"></div>
   <div id="svg"></div>
 </div>
@@ -130,9 +158,7 @@ details summary{cursor:pointer;font-weight:700;font-size:16px}
 // >>> put your Firebase details here (see README) <<<
 const FIREBASE_PROJECT = 'pixel-pricing';
 const FIREBASE_API_KEY = 'AIzaSyBphBLTqDG5nMZq095RJkOHqZICRjBe3yk';
-const MAIN_SITE = 'https://YOUR-MAIN-SITE.com/';   // your main website (for the menu links and the quote button)
-const site = p => MAIN_SITE.includes('YOUR-') ? '#' : MAIN_SITE.replace(/\/?$/, '/') + p;
-document.querySelectorAll('header a[href]').forEach(a => { const h = a.getAttribute('href'); if (h === 'pricing.php') a.setAttribute('href', './'); else a.setAttribute('href', site(h)); });
+const ADMIN_EMAIL = 'has035607@gmail.com';
 let CFG = {margin:0, glue:15, tuck:15, cap_gap:4, glue_gap:0, tf:1, ear:.7};   // replaced by the published values on load
 const esc = t => String(t).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 const $ = id => document.getElementById(id);
@@ -168,13 +194,99 @@ function draw(d) {
 
 /* ============ PRICE (calculated on the server) ============ */
 let reqId = 0, tm;
-let PUB = null;
-async function loadPublic() {
-  const url = `https://firestore.googleapis.com/v1/projects/${FIREBASE_PROJECT}/databases/(default)/documents/config/public?key=${FIREBASE_API_KEY}`;
-  const r = await fetch(url);
-  if (!r.ok) throw new Error('HTTP ' + r.status);
-  const d = await r.json();
-  return JSON.parse(d.fields.json.stringValue);
+let PUB = null, S = null, LAST = null, CUSTS = [];
+
+/* ============ Firebase (REST): login + Firestore ============ */
+const FS = `https://firestore.googleapis.com/v1/projects/${FIREBASE_PROJECT}/databases/(default)/documents`;
+const stamp = () => String(Date.now() * 1000 + Math.floor(Math.random() * 1000));
+const nowIso = () => new Date().toISOString();
+const authMsg = j => { const m = (j.error && j.error.message) || ''; return ({INVALID_LOGIN_CREDENTIALS: 'الإيميل أو كلمة السر غلط', EMAIL_NOT_FOUND: 'الإيميل ده مش متسجل', INVALID_PASSWORD: 'كلمة السر غلط', TOO_MANY_ATTEMPTS_TRY_LATER: 'محاولات كتير، استنى شوية'})[m] || m || 'خطأ في الدخول'; };
+async function lookup() {
+  const r = await fetch(`https://identitytoolkit.googleapis.com/v1/accounts:lookup?key=${FIREBASE_API_KEY}`, {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify({idToken: S.idToken})});
+  const j = await r.json(); const u = (j.users || [])[0] || {}; S.uid = u.localId || S.uid; S.email = (u.email || '').toLowerCase();
+}
+async function signIn(email, pass) {
+  const r = await fetch(`https://identitytoolkit.googleapis.com/v1/accounts:signInWithPassword?key=${FIREBASE_API_KEY}`, {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify({email, password: pass, returnSecureToken: true})});
+  const j = await r.json(); if (!r.ok) throw new Error(authMsg(j));
+  return {idToken: j.idToken, refresh: j.refreshToken, uid: j.localId, email: email.toLowerCase()};
+}
+async function refreshSession() {
+  try {
+    const r = await fetch(`https://securetoken.googleapis.com/v1/token?key=${FIREBASE_API_KEY}`, {method: 'POST', headers: {'Content-Type': 'application/x-www-form-urlencoded'}, body: 'grant_type=refresh_token&refresh_token=' + encodeURIComponent(S.refresh)});
+    const j = await r.json(); if (!r.ok) return false;
+    S.idToken = j.id_token; S.refresh = j.refresh_token || S.refresh; S.uid = j.user_id || S.uid;
+    localStorage.setItem('pixel_refresh', S.refresh); if (!S.email) await lookup(); return true;
+  } catch (e) { return false; }
+}
+async function fsCall(method, url, body) {
+  const go = () => fetch(url, {method, headers: {'Content-Type': 'application/json', Authorization: 'Bearer ' + S.idToken}, body: body ? JSON.stringify(body) : undefined});
+  let r = await go();
+  if (r.status === 401 && await refreshSession()) r = await go();
+  return r;
+}
+const fsErr = async r => { let m = ''; try { m = (await r.json()).error.message || ''; } catch (e) {} return /permission/i.test(m) ? 'مش مسموح (قواعد Firestore أو صلاحية الحساب)' : (m || ('خطأ ' + r.status)); };
+const encV = v => typeof v === 'boolean' ? {booleanValue: v} : Number.isInteger(v) ? {integerValue: String(v)} : typeof v === 'number' ? {doubleValue: v} : v === null ? {nullValue: null} : {stringValue: String(v)};
+const decV = v => 'stringValue' in v ? v.stringValue : 'booleanValue' in v ? v.booleanValue : 'integerValue' in v ? Number(v.integerValue) : 'doubleValue' in v ? v.doubleValue : 'bytesValue' in v ? v.bytesValue : null;
+const fromDoc = d => { const o = {}; for (const [k, v] of Object.entries(d.fields || {})) o[k] = decV(v); o._id = String(d.name || '').split('/').pop(); return o; };
+async function getDoc(path) { const r = await fsCall('GET', `${FS}/${path}`); if (r.status === 404) return null; if (!r.ok) throw new Error(await fsErr(r)); return fromDoc(await r.json()); }
+async function listDocs(col) {
+  const out = []; let tok = '';
+  do {
+    const r = await fsCall('GET', `${FS}/${col}?pageSize=300${tok ? '&pageToken=' + encodeURIComponent(tok) : ''}`); if (!r.ok) throw new Error(await fsErr(r));
+    const j = await r.json(); (j.documents || []).forEach(d => out.push(fromDoc(d))); tok = j.nextPageToken || '';
+  } while (tok);
+  return out;
+}
+async function patchRaw(path, enc) {
+  const q = Object.keys(enc).map(k => 'updateMask.fieldPaths=' + encodeURIComponent(k)).join('&');
+  const r = await fsCall('PATCH', `${FS}/${path}?${q}`, {fields: enc}); if (!r.ok) throw new Error(await fsErr(r));
+}
+const setFields = (path, obj) => patchRaw(path, Object.fromEntries(Object.entries(obj).map(([k, v]) => [k, encV(v)])));
+async function loadPublic() { const d = await getDoc('config/public'); if (!d || !d.json) throw new Error('جدول الأسعار مش موجود. افتح تطبيق المدير مرة.'); return JSON.parse(d.json); }
+
+/* ============ files: split into ~0.7 MB pieces stored in Firestore ============ */
+async function uploadBytes(name, bytes, kind, orderId, customerId, onProgress) {
+  if (bytes.length > 10 * 1024 * 1024) throw new Error(name + ': أكبر من 10 ميجا');
+  const fid = stamp(), CH = 700000, n = Math.max(1, Math.ceil(bytes.length / CH));
+  await setFields(`files/${fid}`, {name, size: bytes.length, kind, orderId, customerId, chunks: n, state: 'uploading', byName: S.name, createdAt: nowIso(), deleted: false});
+  for (let i = 0; i < n; i++) {
+    const part = bytes.subarray(i * CH, Math.min(bytes.length, (i + 1) * CH));
+    let bin = ''; for (let k = 0; k < part.length; k += 8192) bin += String.fromCharCode.apply(null, part.subarray(k, k + 8192));
+    const b64 = btoa(bin), path = `files/${fid}/chunks/${String(i).padStart(4, '0')}`;
+    for (let t = 0; ; t++) { try { await patchRaw(path, {d: {bytesValue: b64}}); break; } catch (e) { if (t >= 2) throw e; await new Promise(r => setTimeout(r, 1000)); } }
+    if (onProgress) onProgress(i + 1, n);
+  }
+  await setFields(`files/${fid}`, {state: 'ready'});
+}
+
+/* ============ a small .xlsx writer (no library): the customer sheet for a new customer ============ */
+function crc32(buf) { let crc = 0xFFFFFFFF; for (let n = 0; n < buf.length; n++) { let c = (crc ^ buf[n]) & 0xFF; for (let k = 0; k < 8; k++) c = c & 1 ? (c >>> 1) ^ 0xEDB88320 : c >>> 1; crc = (crc >>> 8) ^ c; } return (crc ^ 0xFFFFFFFF) >>> 0; }
+function zipStore(files) {
+  const te = new TextEncoder(), u16 = n => [n & 255, (n >> 8) & 255], u32 = n => [n & 255, (n >>> 8) & 255, (n >>> 16) & 255, (n >>> 24) & 255];
+  const parts = [], central = []; let off = 0;
+  for (const f of files) {
+    const name = te.encode(f.name), data = te.encode(f.text), crc = crc32(data), size = data.length;
+    const local = [0x50, 0x4b, 3, 4, ...u16(20), ...u16(0x0800), ...u16(0), ...u16(0), ...u16(0x21), ...u32(crc), ...u32(size), ...u32(size), ...u16(name.length), ...u16(0)];
+    central.push([0x50, 0x4b, 1, 2, ...u16(20), ...u16(20), ...u16(0x0800), ...u16(0), ...u16(0), ...u16(0x21), ...u32(crc), ...u32(size), ...u32(size), ...u16(name.length), ...u16(0), ...u16(0), ...u16(0), ...u16(0), ...u32(0), ...u32(off), ...name]);
+    parts.push(Uint8Array.from(local), name, data); off += local.length + name.length + size;
+  }
+  const cd = central.flat(), end = [0x50, 0x4b, 5, 6, 0, 0, 0, 0, ...u16(files.length), ...u16(files.length), ...u32(cd.length), ...u32(off), ...u16(0)];
+  parts.push(Uint8Array.from(cd), Uint8Array.from(end));
+  const out = new Uint8Array(parts.reduce((a, p) => a + p.length, 0)); let o = 0; for (const p of parts) { out.set(p, o); o += p.length; } return out;
+}
+function makeXlsx(rows) {
+  const x = t => String(t).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+  const colName = i => String.fromCharCode(65 + i);
+  const sheetRows = rows.map((r, ri) => `<row r="${ri + 1}">` + r.map((v, ci) => typeof v === 'number'
+    ? `<c r="${colName(ci)}${ri + 1}"><v>${v}</v></c>` : `<c r="${colName(ci)}${ri + 1}" t="inlineStr"><is><t xml:space="preserve">${x(v ?? '')}</t></is></c>`).join('') + '</row>').join('');
+  const H = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>';
+  return zipStore([
+    {name: '[Content_Types].xml', text: H + '<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/><Override PartName="/xl/worksheets/sheet1.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/></Types>'},
+    {name: '_rels/.rels', text: H + '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/></Relationships>'},
+    {name: 'xl/workbook.xml', text: H + '<workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><sheets><sheet name="Sheet1" sheetId="1" r:id="rId1"/></sheets></workbook>'},
+    {name: 'xl/_rels/workbook.xml.rels', text: H + '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet1.xml"/></Relationships>'},
+    {name: 'xl/worksheets/sheet1.xml', text: H + '<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><sheetViews><sheetView rightToLeft="1" workbookViewId="0"/></sheetViews><cols><col min="1" max="1" width="22" customWidth="1"/><col min="2" max="2" width="60" customWidth="1"/></cols><sheetData>' + sheetRows + '</sheetData></worksheet>'},
+  ]);
 }
 
 /* ===== CALC START: the published table already contains the selling rates (profit folded in per quantity tier) ===== */
@@ -195,11 +307,11 @@ function calcPublic(i) {
   const c = PUB, r = c.rates;
   const L = Number(i.l || 0) * 10, W = Number(i.w || 0) * 10, H = Number(i.h || 0) * 10, qty = Math.floor(Number(i.qty || 0));
   const paper = c.papers.find(x => x.id === i.paper), col = c.colors.find(x => x.id === i.colors), coat = c.coat.find(x => x.id === i.coat);
-  if (!paper || !col || !coat) return {error: 'Please complete all fields.'};
-  if (!(L >= 10 && W >= 10 && H >= 10 && L <= 400 && W <= 400 && H <= 400)) return {error: 'Enter length, width and height between 1 and 40 cm.'};
-  if (!(qty >= c.min_qty)) return {error: `Minimum quantity is ${c.min_qty} boxes.`};
+  if (!paper || !col || !coat) return {error: 'كمّل كل الخانات.'};
+  if (!(L >= 10 && W >= 10 && H >= 10 && L <= 400 && W <= 400 && H <= 400)) return {error: 'الطول والعرض والارتفاع لازم يكونوا بين 1 و40 سم.'};
+  if (!(qty >= c.min_qty)) return {error: `أقل كمية ${c.min_qty} علبة.`};
   const t = c.tiers.find(x => qty >= x.from && (x.to === null || x.to === undefined || qty <= x.to));
-  if (!t) return {error: 'Please contact us for a quote on this quantity.'};
+  if (!t) return {error: 'مفيش شريحة سعر للكمية دي.'};
   const k = t.r, plates = col.plates, cr = t.coat[coat.id], svcIds = String(i.svc || '').split(',').map(x => x.trim()).filter(x => t.svc[x]);
   let best = null;
   for (const sh of c.sheets) {                                   // try every sheet size, keep the cheapest
@@ -216,24 +328,103 @@ function calcPublic(i) {
     if (c.transport_on && i.tr && String(i.tr) !== '0') total += k.transport;
     if (!best || total < best.total - 1e-9 || (Math.abs(total - best.total) <= 1e-9 && ups > best.ups)) best = {total, ups, sh, im};
   }
-  if (!best) return {error: 'This size does not fit on our sheets. Please contact us for a custom quote.'};
+  if (!best) return {error: 'المقاس ده مش داخل على الفروخ المتاحة.'};
   const unit = Math.ceil(best.total / qty * 100 - 1e-9) / 100;
   return {qty, unit, price: Math.round(unit * qty), ups: best.ups, layout: Object.assign({sheet: best.sh}, best.im)};
 }
 /* ===== CALC END ===== */
 
 async function init() {
-  if (FIREBASE_PROJECT.includes('YOUR-')) { $('unit').innerHTML = '<span class="err">Set FIREBASE_PROJECT and FIREBASE_API_KEY at the top of the script (see README).</span>'; return; }
-  try { PUB = await loadPublic(); if (PUB.v !== 2) throw new Error('old price table'); }
-  catch (e) { $('unit').innerHTML = '<span class="err">Could not load prices, please try again later.</span>'; return; }
+  if (FIREBASE_PROJECT.includes('YOUR-')) { $('loginErr').textContent = 'FIREBASE_PROJECT / FIREBASE_API_KEY مش متظبطين.'; return; }
+  const saved = localStorage.getItem('pixel_refresh');
+  if (saved) {
+    S = {refresh: saved};
+    if (await refreshSession()) { try { await afterLogin(); return; } catch (e) { $('loginErr').textContent = e.message; } }
+    S = null;
+  }
+}
+async function afterLogin() {
+  if (!S.email) await lookup();
+  if (S.email === ADMIN_EMAIL) { S.name = 'المدير'; S.role = 'admin'; }
+  else {
+    const me = await getDoc('staff/' + S.uid);
+    if (!me) throw new Error('حسابك مش مسجل كموظف. كلّم المدير.');
+    if (me.active !== true || me.deleted === true) throw new Error('حسابك موقوف. كلّم المدير.');
+    if (me.role !== 'sales') throw new Error('الموقع ده للمبيعات بس. استخدم تطبيق الفريق.');
+    S.name = me.name; S.role = me.role;
+  }
+  PUB = await loadPublic();
+  if (PUB.v !== 2) throw new Error('جدول الأسعار قديم. افتح تطبيق المدير مرة وحدّث الصفحة.');
   CFG = PUB.geo;
   const fill = (id, list, sel) => $(id).innerHTML = list.map(x => `<option value="${esc(x.id)}"${x.id === sel ? ' selected' : ''}>${esc(x.name)}</option>`).join('');
   fill('paper', PUB.papers); fill('colors', PUB.colors, 'cmyk4'); fill('coat', PUB.coat);
   $('svc').innerHTML = PUB.services.map(x => `<label><input type="checkbox" value="${esc(x.id)}"> ${esc(x.name)}</label>`).join('');
   $('trWrap').style.display = PUB.transport_on ? '' : 'none';
   $('qty').min = PUB.min_qty;
+  await loadCustomers();
+  $('login').classList.add('hide'); $('app').classList.remove('hide');
+  $('who').textContent = S.name; $('logoutBtn').style.display = '';
   box3d(); run();
 }
+async function loadCustomers(selectId) {
+  CUSTS = (await listDocs('customers')).filter(c => c.deleted !== true).sort((a, b) => String(a.name).localeCompare(String(b.name), 'ar'));
+  $('cust').innerHTML = '<option value="">— اختار العميل —</option>' + CUSTS.map(c => `<option value="${esc(c._id)}">${esc(c.name)}</option>`).join('') + '<option value="__new">➕ عميل جديد</option>';
+  if (selectId) $('cust').value = selectId;
+  $('newCust').classList.toggle('hide', $('cust').value !== '__new');
+  refreshSend();
+}
+function refreshSend() {
+  const v = $('cust').value, okC = v && (v !== '__new' || $('cName').value.trim());
+  $('sendBtn').disabled = !(LAST && okC && S);
+}
+function specFromForm() {
+  const sel = id => { const o = $(id).options[$(id).selectedIndex]; return o ? o.text : ''; };
+  const checked = [...document.querySelectorAll('#svc input:checked')];
+  return {l: +$('l').value, w: +$('w').value, h: +$('h').value, qty: Math.floor(+$('qty').value), paper: $('paper').value, colors: $('colors').value, coat: $('coat').value,
+    svc: checked.map(i => i.value).join(','), tr: $('tr') && $('tr').checked ? 1 : 0,
+    labels: {paper: sel('paper'), colors: sel('colors'), coat: sel('coat'), svc: checked.map(i => i.parentElement.textContent.trim()), delivery: $('tr') && $('tr').checked}};
+}
+async function createOrder(o) {
+  const id = stamp(), PRE = ['design', 'montage', 'accounts'], PROD = ['printing', 'finishing', 'warehouse', 'delivery'];
+  await setFields('orders/' + id, {customerId: o.cid, customerName: o.cname, title: o.title, notes: o.notes, spec: JSON.stringify(o.spec), quote: JSON.stringify(o.quote),
+    unit: o.quote.unit, total: o.quote.price, qty: o.quote.qty, status: 'pending', accountsApproved: false, createdBy: S.name, createdAt: nowIso(), deleted: false});
+  for (const d of [...PRE, ...PROD]) await setFields(`tasks/${id}_${d}`, {orderId: id, dept: d, orderTitle: o.title, customerName: o.cname,
+    status: 'waiting', note: '', updatedBy: '', updatedAt: nowIso(), deleted: false});
+  return id;
+}
+function customerRows(c, spec, quote, title, notes) {
+  const L = spec.labels, what = [L.paper, L.colors, L.coat !== 'None · بدون' ? L.coat : '', ...L.svc, L.delivery ? 'نقل' : ''].filter(Boolean).join(' + ');
+  return [['نموذج السيلز'], ['التاريخ', new Date().toISOString().slice(0, 10)], ['اسم الشركة', c.name], ['العنوان', c.address], ['مسؤول المشتريات', c.contact], ['التليفون', c.phone],
+    ['اسم الطلب', title], ['المطلوب', `${spec.l} × ${spec.w} × ${spec.h} سم - ${quote.qty} علبة`], ['المواصفات', what], ['سعر الوحدة', quote.unit], ['الإجمالي', quote.price],
+    ['طريقة الدفع', c.payment], ['ملاحظات', notes]];
+}
+async function sendOrder() {
+  const msg = t => { $('sendMsg').className = 'lbl'; $('sendMsg').textContent = t; };
+  $('sendBtn').disabled = true;
+  try {
+    const r = LAST; if (!r) throw new Error('كمّل بيانات الطلب الأول');
+    if (!confirm('العميل أكد الطلب؟ هيتبعت للمدير عشان يعتمده ويطلع أمر التشغيل.')) { $('sendBtn').disabled = false; return; }
+    let cid = $('cust').value, c, isNew = false;
+    if (cid === '__new') {
+      c = {name: $('cName').value.trim(), address: $('cAddr').value.trim(), contact: $('cContact').value.trim(), phone: $('cPhone').value.trim(), payment: $('cPay').value.trim()};
+      if (!c.name) throw new Error('اكتب اسم الشركة');
+      msg('بعمل فولدر العميل...'); cid = stamp(); isNew = true;
+      await setFields('customers/' + cid, {...c, notes: '', deleted: false, createdAt: nowIso(), createdBy: S.name});
+    } else { c = CUSTS.find(x => x._id === cid); if (!c) throw new Error('اختار العميل'); }
+    const title = $('oTitle').value.trim() || `${c.name} - ${fmt(r.qty)} علبة`, notes = $('oNotes').value.trim(), spec = specFromForm();
+    msg('بسجل الطلب...');
+    const oid = await createOrder({cid, cname: c.name, title, notes, spec, quote: r});
+    if (isNew) { msg('بعمل ملف الإكسيل للعميل...'); await uploadBytes(c.name + '.xlsx', makeXlsx(customerRows(c, spec, r, title, notes)), 'sheet', oid, cid); }
+    for (const f of $('oFiles').files) {
+      await uploadBytes(f.name, new Uint8Array(await f.arrayBuffer()), 'sales', oid, cid, (d, t) => msg(`برفع ${f.name} (${d}/${t})`));
+    }
+    await loadCustomers(cid);
+    $('oFiles').value = ''; $('oNotes').value = ''; $('oTitle').value = '';
+    $('sendMsg').className = 'lbl ok'; $('sendMsg').textContent = '✔ الطلب اتبعت للمدير (مستني اعتماده) وظهر في تطبيق الفريق' + (isNew ? ' (واتعمل فولدر وملف إكسيل للعميل)' : '');
+  } catch (e) { $('sendMsg').className = 'lbl err'; $('sendMsg').textContent = '❌ ' + e.message; }
+  refreshSend();
+}
+
 async function run() {
   const id = ++reqId, q = {};
   ['paper', 'qty', 'l', 'w', 'h', 'colors', 'coat'].forEach(i => q[i] = $(i).value);
@@ -244,17 +435,17 @@ async function run() {
   if (id === reqId) show(r);
 }
 function show(r) {
+  LAST = r.error ? null : r; refreshSend();
   if (r.error) {
     $('total').textContent = '—'; $('unit').innerHTML = '<span class="err">' + r.error + '</span>'; $('res').innerHTML = '';
     $('svg').innerHTML = ''; $('layNote').textContent = ''; return;
   }
   const y = r.layout, d = {sheet: y.sheet, m: y, L: +$('l').value * 10, W: +$('w').value * 10, H: +$('h').value * 10};
-  $('total').textContent = fmt(r.price) + ' EGP';
-  $('unit').textContent = fmt(r.unit, 2) + ' EGP per box × ' + fmt(r.qty) + ' boxes';
-  $('res').innerHTML = `<table><tr><td>Boxes per sheet</td><td>${r.ups} (${y.q} × ${y.u}) on the ${y.sheet.n} cm sheet</td></tr>
-    <tr><td>Box size (L × W × H)</td><td>${fx(d.L/10)} × ${fx(d.W/10)} × ${fx(d.H/10)} cm</td></tr></table>
-    <p><a class="btn" href="${site('contact.php')}" style="text-decoration:none">Request this quote</a></p>`;
-  $('layNote').textContent = `Each numbered rectangle is one box laid flat. Pink = the lid + tuck flap; neighbouring boxes interlock, so each extra box in a column adds one flap length. Layout: ${y.q} × ${y.u} = ${r.ups} boxes on the ${y.sheet.n} cm sheet (net die size ${fx(y.netX/10)} × ${fx(y.netY/10)} cm).`;
+  $('total').textContent = fmt(r.price) + ' جنيه';
+  $('unit').textContent = fmt(r.unit, 2) + ' جنيه للعلبة × ' + fmt(r.qty) + ' علبة';
+  $('res').innerHTML = `<table><tr><td>العلب في الفرخ</td><td>${r.ups} (${y.q} × ${y.u}) على فرخ ${y.sheet.n} سم</td></tr>
+    <tr><td>مقاس العلبة</td><td>${fx(d.L/10)} × ${fx(d.W/10)} × ${fx(d.H/10)} سم</td></tr></table>`;
+  $('layNote').textContent = `كل مستطيل مرقم = علبة مفرودة. الوردي = الغطا ولسان القفل، والعلب اللي جنب بعض بتدخل في بعض فكل علبة زيادة بتضيف طول غطا واحد. المنتجة: ${y.q} × ${y.u} = ${r.ups} علبة على فرخ ${y.sheet.n} سم (صافي السكينة ${fx(y.netX/10)} × ${fx(y.netY/10)} سم).`;
   $('svg').innerHTML = draw(d);
 }
 
@@ -333,6 +524,16 @@ const later = () => { box3d(); clearTimeout(tm); tm = setTimeout(run, 350); };
 ['paper', 'qty', 'l', 'w', 'h', 'colors', 'coat'].forEach(i => $(i).addEventListener('input', later));
 $('svc').addEventListener('input', later);
 if ($('tr')) $('tr').addEventListener('input', later);
+$('loginBtn').onclick = async () => {
+  $('loginErr').textContent = '';
+  try { S = await signIn($('lEmail').value.trim(), $('lPass').value); localStorage.setItem('pixel_refresh', S.refresh); await afterLogin(); }
+  catch (e) { $('loginErr').textContent = e.message; }
+};
+$('lPass').addEventListener('keydown', e => { if (e.key === 'Enter') $('loginBtn').click(); });
+$('logoutBtn').onclick = () => { localStorage.removeItem('pixel_refresh'); location.reload(); };
+$('cust').addEventListener('input', () => { $('newCust').classList.toggle('hide', $('cust').value !== '__new'); refreshSend(); });
+$('cName').addEventListener('input', refreshSend);
+$('sendBtn').onclick = sendOrder;
 init();
 </script>
 </body>
