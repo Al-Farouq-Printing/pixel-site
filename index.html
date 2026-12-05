@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Pixel – المبيعات</title>
+<title>Pixel – حاسبة الأسعار وطلب العلب</title>
 <style>
 :root{--bg:#ebebee;--card:#e2e2e6;--field:#f1f1f3;--line:#d3d3d8;--text:#1d1d22;--muted:#6b6b75;--red:#d4163c;--red-d:#b01030}
 @media (prefers-color-scheme:dark){:root{--bg:#17171a;--card:#232327;--field:#2c2c31;--line:#3a3a40;--text:#f2f2f4;--muted:#9a9aa5}}
@@ -73,31 +73,20 @@ details summary{cursor:pointer;font-weight:700;font-size:16px}
 </head>
 <body>
 <header>
-  <div class="logo"><b>p</b>ixel <span class="lbl" style="font-size:14px;font-weight:600">المبيعات</span></div>
-  <div id="who" class="lbl"></div>
-  <button class="btn" id="logoutBtn" style="display:none;background:var(--muted)">خروج</button>
+  <div class="logo"><b>p</b>ixel <span class="lbl" style="font-size:14px;font-weight:600">حاسبة الأسعار</span></div>
 </header>
 
-<div id="login" class="card">
-  <h2>دخول المبيعات</h2>
-  <label>الإيميل</label><input id="lEmail" type="email" dir="ltr">
-  <label>كلمة السر</label><input id="lPass" type="password" dir="ltr">
-  <p><button class="btn" id="loginBtn">دخول</button></p>
-  <div id="loginErr" class="err"></div>
-</div>
+<div id="initErr" class="err" style="padding:0 5vw"></div>
 
 <main id="app" class="hide">
-<h1>حاسبة الأسعار وتسجيل الطلب</h1>
+<h1>حاسبة أسعار العلب</h1>
 <div class="card" id="custCard">
-  <h2>العميل</h2>
-  <label>اختار العميل</label><select id="cust"></select>
-  <div id="newCust" class="hide">
-    <label>اسم الشركة</label><input id="cName">
-    <label>العنوان</label><input id="cAddr">
-    <label>مسؤول المشتريات</label><input id="cContact">
-    <label>التليفون</label><input id="cPhone" type="tel" dir="ltr">
-    <label>طريقة الدفع</label><input id="cPay" placeholder="مثال: آجل شهر">
-  </div>
+  <h2>بيانات العميل</h2>
+  <label>اسم الشركة *</label><input id="cName">
+  <label>رقم التليفون *</label><input id="cPhone" type="tel" dir="ltr">
+  <label>مسؤول المشتريات</label><input id="cContact">
+  <label>العنوان</label><input id="cAddr">
+  <label>طريقة الدفع</label><input id="cPay" placeholder="مثال: آجل شهر">
 </div>
 <div class="grid">
   <div class="card" style="grid-area:pv">
@@ -138,9 +127,14 @@ details summary{cursor:pointer;font-weight:700;font-size:16px}
   <h2>إرسال الطلب للفريق</h2>
   <label>اسم الطلب (اختياري)</label><input id="oTitle">
   <label>المطلوب بالتفصيل / ملاحظات</label><textarea id="oNotes" rows="3"></textarea>
-  <label>ملفات الطلب: تصميم، PDF، إكسيل (لحد 10 ميجا للملف)</label><input id="oFiles" type="file" multiple>
-  <p><button class="btn" id="sendBtn" disabled>تأكيد الطلب وإرساله للمدير</button></p>
+  <p><button class="btn" id="sendBtn" disabled>حفظ الطلب وإرساله للفريق</button></p>
   <div id="sendMsg" class="lbl"></div>
+</div>
+
+<div class="card hide" id="myCard">
+  <h2>طلبات مستنية تأكيد العميل</h2>
+  <div class="lbl">أول ما العميل يوافق اضغط "العميل أكد". الطلب بيتحول لأمر شغل ويروح للمدير.</div>
+  <div id="myList"></div>
 </div>
 
 <div class="card">
@@ -194,35 +188,16 @@ function draw(d) {
 
 /* ============ PRICE (calculated on the server) ============ */
 let reqId = 0, tm;
-let PUB = null, S = null, LAST = null, CUSTS = [];
+let PUB = null, LAST = null;
 
 /* ============ Firebase (REST): login + Firestore ============ */
 const FS = `https://firestore.googleapis.com/v1/projects/${FIREBASE_PROJECT}/databases/(default)/documents`;
 const stamp = () => String(Date.now() * 1000 + Math.floor(Math.random() * 1000));
 const nowIso = () => new Date().toISOString();
 const authMsg = j => { const m = (j.error && j.error.message) || ''; return ({INVALID_LOGIN_CREDENTIALS: 'الإيميل أو كلمة السر غلط', EMAIL_NOT_FOUND: 'الإيميل ده مش متسجل', INVALID_PASSWORD: 'كلمة السر غلط', TOO_MANY_ATTEMPTS_TRY_LATER: 'محاولات كتير، استنى شوية'})[m] || m || 'خطأ في الدخول'; };
-async function lookup() {
-  const r = await fetch(`https://identitytoolkit.googleapis.com/v1/accounts:lookup?key=${FIREBASE_API_KEY}`, {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify({idToken: S.idToken})});
-  const j = await r.json(); const u = (j.users || [])[0] || {}; S.uid = u.localId || S.uid; S.email = (u.email || '').toLowerCase();
-}
-async function signIn(email, pass) {
-  const r = await fetch(`https://identitytoolkit.googleapis.com/v1/accounts:signInWithPassword?key=${FIREBASE_API_KEY}`, {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify({email, password: pass, returnSecureToken: true})});
-  const j = await r.json(); if (!r.ok) throw new Error(authMsg(j));
-  return {idToken: j.idToken, refresh: j.refreshToken, uid: j.localId, email: email.toLowerCase()};
-}
-async function refreshSession() {
-  try {
-    const r = await fetch(`https://securetoken.googleapis.com/v1/token?key=${FIREBASE_API_KEY}`, {method: 'POST', headers: {'Content-Type': 'application/x-www-form-urlencoded'}, body: 'grant_type=refresh_token&refresh_token=' + encodeURIComponent(S.refresh)});
-    const j = await r.json(); if (!r.ok) return false;
-    S.idToken = j.id_token; S.refresh = j.refresh_token || S.refresh; S.uid = j.user_id || S.uid;
-    localStorage.setItem('pixel_refresh', S.refresh); if (!S.email) await lookup(); return true;
-  } catch (e) { return false; }
-}
 async function fsCall(method, url, body) {
-  const go = () => fetch(url, {method, headers: {'Content-Type': 'application/json', Authorization: 'Bearer ' + S.idToken}, body: body ? JSON.stringify(body) : undefined});
-  let r = await go();
-  if (r.status === 401 && await refreshSession()) r = await go();
-  return r;
+  const u = url + (url.includes('?') ? '&' : '?') + 'key=' + FIREBASE_API_KEY;
+  return fetch(u, {method, headers: {'Content-Type': 'application/json'}, body: body ? JSON.stringify(body) : undefined});
 }
 const fsErr = async r => { let m = ''; try { m = (await r.json()).error.message || ''; } catch (e) {} return /permission/i.test(m) ? 'مش مسموح (قواعد Firestore أو صلاحية الحساب)' : (m || ('خطأ ' + r.status)); };
 const encV = v => typeof v === 'boolean' ? {booleanValue: v} : Number.isInteger(v) ? {integerValue: String(v)} : typeof v === 'number' ? {doubleValue: v} : v === null ? {nullValue: null} : {stringValue: String(v)};
@@ -243,51 +218,6 @@ async function patchRaw(path, enc) {
 }
 const setFields = (path, obj) => patchRaw(path, Object.fromEntries(Object.entries(obj).map(([k, v]) => [k, encV(v)])));
 async function loadPublic() { const d = await getDoc('config/public'); if (!d || !d.json) throw new Error('جدول الأسعار مش موجود. افتح تطبيق المدير مرة.'); return JSON.parse(d.json); }
-
-/* ============ files: split into ~0.7 MB pieces stored in Firestore ============ */
-async function uploadBytes(name, bytes, kind, orderId, customerId, onProgress) {
-  if (bytes.length > 10 * 1024 * 1024) throw new Error(name + ': أكبر من 10 ميجا');
-  const fid = stamp(), CH = 700000, n = Math.max(1, Math.ceil(bytes.length / CH));
-  await setFields(`files/${fid}`, {name, size: bytes.length, kind, orderId, customerId, chunks: n, state: 'uploading', byName: S.name, createdAt: nowIso(), deleted: false});
-  for (let i = 0; i < n; i++) {
-    const part = bytes.subarray(i * CH, Math.min(bytes.length, (i + 1) * CH));
-    let bin = ''; for (let k = 0; k < part.length; k += 8192) bin += String.fromCharCode.apply(null, part.subarray(k, k + 8192));
-    const b64 = btoa(bin), path = `files/${fid}/chunks/${String(i).padStart(4, '0')}`;
-    for (let t = 0; ; t++) { try { await patchRaw(path, {d: {bytesValue: b64}}); break; } catch (e) { if (t >= 2) throw e; await new Promise(r => setTimeout(r, 1000)); } }
-    if (onProgress) onProgress(i + 1, n);
-  }
-  await setFields(`files/${fid}`, {state: 'ready'});
-}
-
-/* ============ a small .xlsx writer (no library): the customer sheet for a new customer ============ */
-function crc32(buf) { let crc = 0xFFFFFFFF; for (let n = 0; n < buf.length; n++) { let c = (crc ^ buf[n]) & 0xFF; for (let k = 0; k < 8; k++) c = c & 1 ? (c >>> 1) ^ 0xEDB88320 : c >>> 1; crc = (crc >>> 8) ^ c; } return (crc ^ 0xFFFFFFFF) >>> 0; }
-function zipStore(files) {
-  const te = new TextEncoder(), u16 = n => [n & 255, (n >> 8) & 255], u32 = n => [n & 255, (n >>> 8) & 255, (n >>> 16) & 255, (n >>> 24) & 255];
-  const parts = [], central = []; let off = 0;
-  for (const f of files) {
-    const name = te.encode(f.name), data = te.encode(f.text), crc = crc32(data), size = data.length;
-    const local = [0x50, 0x4b, 3, 4, ...u16(20), ...u16(0x0800), ...u16(0), ...u16(0), ...u16(0x21), ...u32(crc), ...u32(size), ...u32(size), ...u16(name.length), ...u16(0)];
-    central.push([0x50, 0x4b, 1, 2, ...u16(20), ...u16(20), ...u16(0x0800), ...u16(0), ...u16(0), ...u16(0x21), ...u32(crc), ...u32(size), ...u32(size), ...u16(name.length), ...u16(0), ...u16(0), ...u16(0), ...u16(0), ...u32(0), ...u32(off), ...name]);
-    parts.push(Uint8Array.from(local), name, data); off += local.length + name.length + size;
-  }
-  const cd = central.flat(), end = [0x50, 0x4b, 5, 6, 0, 0, 0, 0, ...u16(files.length), ...u16(files.length), ...u32(cd.length), ...u32(off), ...u16(0)];
-  parts.push(Uint8Array.from(cd), Uint8Array.from(end));
-  const out = new Uint8Array(parts.reduce((a, p) => a + p.length, 0)); let o = 0; for (const p of parts) { out.set(p, o); o += p.length; } return out;
-}
-function makeXlsx(rows) {
-  const x = t => String(t).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
-  const colName = i => String.fromCharCode(65 + i);
-  const sheetRows = rows.map((r, ri) => `<row r="${ri + 1}">` + r.map((v, ci) => typeof v === 'number'
-    ? `<c r="${colName(ci)}${ri + 1}"><v>${v}</v></c>` : `<c r="${colName(ci)}${ri + 1}" t="inlineStr"><is><t xml:space="preserve">${x(v ?? '')}</t></is></c>`).join('') + '</row>').join('');
-  const H = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>';
-  return zipStore([
-    {name: '[Content_Types].xml', text: H + '<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/><Override PartName="/xl/worksheets/sheet1.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/></Types>'},
-    {name: '_rels/.rels', text: H + '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/></Relationships>'},
-    {name: 'xl/workbook.xml', text: H + '<workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><sheets><sheet name="Sheet1" sheetId="1" r:id="rId1"/></sheets></workbook>'},
-    {name: 'xl/_rels/workbook.xml.rels', text: H + '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet1.xml"/></Relationships>'},
-    {name: 'xl/worksheets/sheet1.xml', text: H + '<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><sheetViews><sheetView rightToLeft="1" workbookViewId="0"/></sheetViews><cols><col min="1" max="1" width="22" customWidth="1"/><col min="2" max="2" width="60" customWidth="1"/></cols><sheetData>' + sheetRows + '</sheetData></worksheet>'},
-  ]);
-}
 
 /* ===== CALC START: the published table already contains the selling rates (profit folded in per quantity tier) ===== */
 // Montage (the owner's method). Sizes in mm.
@@ -335,47 +265,21 @@ function calcPublic(i) {
 /* ===== CALC END ===== */
 
 async function init() {
-  if (FIREBASE_PROJECT.includes('YOUR-')) { $('loginErr').textContent = 'FIREBASE_PROJECT / FIREBASE_API_KEY مش متظبطين.'; return; }
-  const saved = localStorage.getItem('pixel_refresh');
-  if (saved) {
-    S = {refresh: saved};
-    if (await refreshSession()) { try { await afterLogin(); return; } catch (e) { $('loginErr').textContent = e.message; } }
-    S = null;
-  }
-}
-async function afterLogin() {
-  if (!S.email) await lookup();
-  if (S.email === ADMIN_EMAIL) { S.name = 'المدير'; S.role = 'admin'; }
-  else {
-    const me = await getDoc('staff/' + S.uid);
-    if (!me) throw new Error('حسابك مش مسجل كموظف. كلّم المدير.');
-    if (me.active !== true || me.deleted === true) throw new Error('حسابك موقوف. كلّم المدير.');
-    if (me.role !== 'sales') throw new Error('الموقع ده للمبيعات بس. استخدم تطبيق الفريق.');
-    S.name = me.name; S.role = me.role;
-  }
-  PUB = await loadPublic();
-  if (PUB.v !== 2) throw new Error('جدول الأسعار قديم. افتح تطبيق المدير مرة وحدّث الصفحة.');
-  CFG = PUB.geo;
-  const fill = (id, list, sel) => $(id).innerHTML = list.map(x => `<option value="${esc(x.id)}"${x.id === sel ? ' selected' : ''}>${esc(x.name)}</option>`).join('');
-  fill('paper', PUB.papers); fill('colors', PUB.colors, 'cmyk4'); fill('coat', PUB.coat);
-  $('svc').innerHTML = PUB.services.map(x => `<label><input type="checkbox" value="${esc(x.id)}"> ${esc(x.name)}</label>`).join('');
-  $('trWrap').style.display = PUB.transport_on ? '' : 'none';
-  $('qty').min = PUB.min_qty;
-  await loadCustomers();
-  $('login').classList.add('hide'); $('app').classList.remove('hide');
-  $('who').textContent = S.name; $('logoutBtn').style.display = '';
-  box3d(); run();
-}
-async function loadCustomers(selectId) {
-  CUSTS = (await listDocs('customers')).filter(c => c.deleted !== true).sort((a, b) => String(a.name).localeCompare(String(b.name), 'ar'));
-  $('cust').innerHTML = '<option value="">— اختار العميل —</option>' + CUSTS.map(c => `<option value="${esc(c._id)}">${esc(c.name)}</option>`).join('') + '<option value="__new">➕ عميل جديد</option>';
-  if (selectId) $('cust').value = selectId;
-  $('newCust').classList.toggle('hide', $('cust').value !== '__new');
-  refreshSend();
+  try {
+    PUB = await loadPublic();
+    if (PUB.v !== 2) throw new Error('جدول الأسعار بيتحدّث. جرّب بعد شوية.');
+    CFG = PUB.geo;
+    const fill = (id, list, sel) => $(id).innerHTML = list.map(x => `<option value="${esc(x.id)}"${x.id === sel ? ' selected' : ''}>${esc(x.name)}</option>`).join('');
+    fill('paper', PUB.papers); fill('colors', PUB.colors, 'cmyk4'); fill('coat', PUB.coat);
+    $('svc').innerHTML = PUB.services.map(x => `<label><input type="checkbox" value="${esc(x.id)}"> ${esc(x.name)}</label>`).join('');
+    $('trWrap').style.display = PUB.transport_on ? '' : 'none';
+    $('qty').min = PUB.min_qty;
+    $('app').classList.remove('hide');
+    box3d(); run();
+  } catch (e) { $('initErr').textContent = e.message; }
 }
 function refreshSend() {
-  const v = $('cust').value, okC = v && (v !== '__new' || $('cName').value.trim());
-  $('sendBtn').disabled = !(LAST && okC && S);
+  $('sendBtn').disabled = !(LAST && $('cName').value.trim() && $('cPhone').value.trim());
 }
 function specFromForm() {
   const sel = id => { const o = $(id).options[$(id).selectedIndex]; return o ? o.text : ''; };
@@ -384,43 +288,55 @@ function specFromForm() {
     svc: checked.map(i => i.value).join(','), tr: $('tr') && $('tr').checked ? 1 : 0,
     labels: {paper: sel('paper'), colors: sel('colors'), coat: sel('coat'), svc: checked.map(i => i.parentElement.textContent.trim()), delivery: $('tr') && $('tr').checked}};
 }
-async function createOrder(o) {
-  const id = stamp(), PRE = ['design', 'montage', 'accounts'], PROD = ['printing', 'finishing', 'warehouse', 'delivery'];
-  await setFields('orders/' + id, {customerId: o.cid, customerName: o.cname, title: o.title, notes: o.notes, spec: JSON.stringify(o.spec), quote: JSON.stringify(o.quote),
-    unit: o.quote.unit, total: o.quote.price, qty: o.quote.qty, status: 'pending', accountsApproved: false, createdBy: S.name, createdAt: nowIso(), deleted: false});
-  for (const d of [...PRE, ...PROD]) await setFields(`tasks/${id}_${d}`, {orderId: id, dept: d, orderTitle: o.title, customerName: o.cname,
-    status: 'waiting', note: '', updatedBy: '', updatedAt: nowIso(), deleted: false});
+const hash53 = str => { let h1 = 0xdeadbeef, h2 = 0x41c6ce57; for (let i = 0; i < str.length; i++) { const c = str.charCodeAt(i); h1 = Math.imul(h1 ^ c, 2654435761); h2 = Math.imul(h2 ^ c, 1597334677); }
+  h1 = Math.imul(h1 ^ (h1 >>> 16), 2246822507) ^ Math.imul(h2 ^ (h2 >>> 13), 3266489909); h2 = Math.imul(h2 ^ (h2 >>> 16), 2246822507) ^ Math.imul(h1 ^ (h1 >>> 13), 3266489909);
+  return (4294967296 * (2097151 & h2) + (h1 >>> 0)).toString(36); };
+const custId = name => 'w_' + hash53(name.trim().toLowerCase().replace(/\s+/g, ' '));
+async function ensureCustomer(c) {
+  const id = custId(c.name);
+  try { await setFields('customers/' + id, {name: c.name, address: c.address, contact: c.contact, phone: c.phone, payment: c.payment, notes: '', source: 'website', createdBy: 'موقع المبيعات', createdAt: nowIso(), deleted: false}); }
+  catch (e) { /* the folder already exists: fine */ }
   return id;
 }
-function customerRows(c, spec, quote, title, notes) {
-  const L = spec.labels, what = [L.paper, L.colors, L.coat !== 'None · بدون' ? L.coat : '', ...L.svc, L.delivery ? 'نقل' : ''].filter(Boolean).join(' + ');
-  return [['نموذج السيلز'], ['التاريخ', new Date().toISOString().slice(0, 10)], ['اسم الشركة', c.name], ['العنوان', c.address], ['مسؤول المشتريات', c.contact], ['التليفون', c.phone],
-    ['اسم الطلب', title], ['المطلوب', `${spec.l} × ${spec.w} × ${spec.h} سم - ${quote.qty} علبة`], ['المواصفات', what], ['سعر الوحدة', quote.unit], ['الإجمالي', quote.price],
-    ['طريقة الدفع', c.payment], ['ملاحظات', notes]];
+async function createOrder(o) {
+  const id = stamp(), c = o.c;
+  await setFields('orders/' + id, {customerId: o.cid, customerName: c.name, customerPhone: c.phone, customerAddress: c.address, customerContact: c.contact, customerPay: c.payment,
+    title: o.title, notes: o.notes, spec: JSON.stringify(o.spec), quote: JSON.stringify(o.quote),
+    unit: o.quote.unit, total: o.quote.price, qty: o.quote.qty, status: 'quote', accountsApproved: false, createdBy: 'موقع المبيعات', source: 'website', createdAt: nowIso(), deleted: false});
+  return id;
+}
+/* orders this browser sent, waiting for the customer's confirmation */
+const MY = () => { try { return JSON.parse(localStorage.getItem('pixel_my_orders') || '[]'); } catch (e) { return []; } };
+const saveMY = l => { try { localStorage.setItem('pixel_my_orders', JSON.stringify(l.slice(0, 30))); } catch (e) {} renderMy(); };
+function renderMy() {
+  const l = MY(); $('myCard').classList.toggle('hide', !l.length);
+  $('myList').innerHTML = l.map(o => `<div style="display:flex;gap:10px;align-items:center;justify-content:space-between;padding:10px 0;border-top:1px solid var(--line)"><div><b>${esc(o.title)}</b><div class="lbl">${esc(o.cname)} · ${fmt(o.total)} جنيه</div></div>`
+    + (o.done ? '<span class="ok">✔ اتأكد وراح للمدير</span>' : `<button class="btn" data-id="${esc(o.id)}">العميل أكد</button>`) + '</div>').join('');
+  $('myList').querySelectorAll('button[data-id]').forEach(b => b.onclick = () => confirmOrder(b.dataset.id, b));
+}
+async function confirmOrder(id, btn) {
+  if (!confirm('العميل وافق على الطلب؟ هيتحول لأمر شغل ويروح للمدير.')) return;
+  btn.disabled = true;
+  try {
+    await setFields('orders/' + id, {status: 'pending', confirmedAt: nowIso()});
+    const l = MY(); const o = l.find(x => x.id === id); if (o) o.done = true; saveMY(l);
+  } catch (e) { btn.disabled = false; alert('ماتأكدش: الطلب اتأكد قبل كده أو اتغيّر. شوفه في تطبيق الفريق.'); }
 }
 async function sendOrder() {
   const msg = t => { $('sendMsg').className = 'lbl'; $('sendMsg').textContent = t; };
   $('sendBtn').disabled = true;
   try {
     const r = LAST; if (!r) throw new Error('كمّل بيانات الطلب الأول');
-    if (!confirm('العميل أكد الطلب؟ هيتبعت للمدير عشان يعتمده ويطلع أمر التشغيل.')) { $('sendBtn').disabled = false; return; }
-    let cid = $('cust').value, c, isNew = false;
-    if (cid === '__new') {
-      c = {name: $('cName').value.trim(), address: $('cAddr').value.trim(), contact: $('cContact').value.trim(), phone: $('cPhone').value.trim(), payment: $('cPay').value.trim()};
-      if (!c.name) throw new Error('اكتب اسم الشركة');
-      msg('بعمل فولدر العميل...'); cid = stamp(); isNew = true;
-      await setFields('customers/' + cid, {...c, notes: '', deleted: false, createdAt: nowIso(), createdBy: S.name});
-    } else { c = CUSTS.find(x => x._id === cid); if (!c) throw new Error('اختار العميل'); }
+    const c = {name: $('cName').value.trim(), phone: $('cPhone').value.trim(), contact: $('cContact').value.trim(), address: $('cAddr').value.trim(), payment: $('cPay').value.trim()};
+    if (!c.name || !c.phone) throw new Error('اكتب اسم الشركة ورقم التليفون');
     const title = $('oTitle').value.trim() || `${c.name} - ${fmt(r.qty)} علبة`, notes = $('oNotes').value.trim(), spec = specFromForm();
-    msg('بسجل الطلب...');
-    const oid = await createOrder({cid, cname: c.name, title, notes, spec, quote: r});
-    if (isNew) { msg('بعمل ملف الإكسيل للعميل...'); await uploadBytes(c.name + '.xlsx', makeXlsx(customerRows(c, spec, r, title, notes)), 'sheet', oid, cid); }
-    for (const f of $('oFiles').files) {
-      await uploadBytes(f.name, new Uint8Array(await f.arrayBuffer()), 'sales', oid, cid, (d, t) => msg(`برفع ${f.name} (${d}/${t})`));
-    }
-    await loadCustomers(cid);
-    $('oFiles').value = ''; $('oNotes').value = ''; $('oTitle').value = '';
-    $('sendMsg').className = 'lbl ok'; $('sendMsg').textContent = '✔ الطلب اتبعت للمدير (مستني اعتماده) وظهر في تطبيق الفريق' + (isNew ? ' (واتعمل فولدر وملف إكسيل للعميل)' : '');
+    msg('بعمل فولدر العميل وبسجل الطلب...');
+    const cid = await ensureCustomer(c);
+    const oid = await createOrder({c, cid, title, notes, spec, quote: r});
+    const l = MY(); l.unshift({id: oid, title, cname: c.name, total: r.price, done: false}); saveMY(l);
+    $('oNotes').value = ''; $('oTitle').value = '';
+    $('sendMsg').className = 'lbl ok'; $('sendMsg').textContent = '✔ الطلب اتبعت لتطبيق الفريق واتعمل فولدر للعميل. لما العميل يوافق اضغط "العميل أكد" تحت.';
+    setTimeout(refreshSend, 4000); return;
   } catch (e) { $('sendMsg').className = 'lbl err'; $('sendMsg').textContent = '❌ ' + e.message; }
   refreshSend();
 }
@@ -524,16 +440,10 @@ const later = () => { box3d(); clearTimeout(tm); tm = setTimeout(run, 350); };
 ['paper', 'qty', 'l', 'w', 'h', 'colors', 'coat'].forEach(i => $(i).addEventListener('input', later));
 $('svc').addEventListener('input', later);
 if ($('tr')) $('tr').addEventListener('input', later);
-$('loginBtn').onclick = async () => {
-  $('loginErr').textContent = '';
-  try { S = await signIn($('lEmail').value.trim(), $('lPass').value); localStorage.setItem('pixel_refresh', S.refresh); await afterLogin(); }
-  catch (e) { $('loginErr').textContent = e.message; }
-};
-$('lPass').addEventListener('keydown', e => { if (e.key === 'Enter') $('loginBtn').click(); });
-$('logoutBtn').onclick = () => { localStorage.removeItem('pixel_refresh'); location.reload(); };
-$('cust').addEventListener('input', () => { $('newCust').classList.toggle('hide', $('cust').value !== '__new'); refreshSend(); });
 $('cName').addEventListener('input', refreshSend);
+$('cPhone').addEventListener('input', refreshSend);
 $('sendBtn').onclick = sendOrder;
+renderMy();
 init();
 </script>
 </body>
