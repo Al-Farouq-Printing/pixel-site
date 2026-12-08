@@ -1,9 +1,9 @@
 <!DOCTYPE html>
-<html lang="ar" dir="rtl">
+<html lang="en">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Pixel – حاسبة الأسعار وطلب العلب</title>
+<title>Pricing – Pixel</title>
 <style>
 :root{--bg:#ebebee;--card:#e2e2e6;--field:#f1f1f3;--line:#d3d3d8;--text:#1d1d22;--muted:#6b6b75;--red:#d4163c;--red-d:#b01030}
 @media (prefers-color-scheme:dark){:root{--bg:#17171a;--card:#232327;--field:#2c2c31;--line:#3a3a40;--text:#f2f2f4;--muted:#9a9aa5}}
@@ -73,61 +73,64 @@ details summary{cursor:pointer;font-weight:700;font-size:16px}
 </head>
 <body>
 <header>
-  <div class="logo"><b>p</b>ixel <span class="lbl" style="font-size:14px;font-weight:600">حاسبة الأسعار</span></div>
+  <!-- replace this header with your site's own header include -->
+  <a class="logo" href="index.php" style="text-decoration:none"><b>p</b>ixel</a>
+  <nav><a href="index.php">Home</a><a href="about.php">About</a><a href="categories.php">Categories ▾</a><a href="portfolio.php">Portfolio</a><a href="contact.php">Contact Us</a><a href="pricing.php" class="on">Pricing</a></nav>
+  <a class="btn" href="contact.php" style="text-decoration:none">Get a quote</a>
 </header>
 
 <div id="initErr" class="err" style="padding:0 5vw"></div>
 
 <main id="app" class="hide">
-<h1>حاسبة أسعار العلب</h1>
+<h1>Pricing</h1>
 <div class="card" id="custCard">
-  <h2>بيانات العميل</h2>
-  <label>اسم الشركة *</label><input id="cName">
-  <label>رقم التليفون *</label><input id="cPhone" type="tel" dir="ltr">
-  <label>مسؤول المشتريات</label><input id="cContact">
-  <label>العنوان</label><input id="cAddr">
-  <label>طريقة الدفع</label><input id="cPay" placeholder="مثال: آجل شهر">
+  <h2>Customer · بيانات العميل</h2>
+  <label>Company name · اسم الشركة *</label><input id="cName">
+  <label>Phone · رقم التليفون *</label><input id="cPhone" type="tel" dir="ltr">
+  <label>Purchasing contact · مسؤول المشتريات</label><input id="cContact">
+  <label>Address · العنوان</label><input id="cAddr">
+  <label>Payment · طريقة الدفع</label><input id="cPay" placeholder="مثال: آجل شهر">
 </div>
 <div class="grid">
   <div class="card" style="grid-area:pv">
-    <h2>شكل العلبة</h2>
-    <div class="views modes" id="modes"><button data-m="closed" class="on">مقفولة</button><button data-m="flat">مفتوحة (مفرودة)</button></div>
+    <h2>Your box in 3D · شكل العلبة</h2>
+    <div class="views modes" id="modes"><button data-m="closed" class="on">Closed · مقفولة</button><button data-m="flat">Open (unfolded) · مفتوحة</button></div>
     <div class="stage" id="stage"><div id="box"></div><div id="flat"></div></div>
     <div class="chips" id="chips"></div>
-    <div class="views" id="views"><button data-v="front">وش</button><button data-v="side">جنب</button><button data-v="top">فوق</button><button id="spinBtn">لف</button></div>
-    <label>ارفع التصميم للمعاينة (JPG / PNG)</label>
+    <div class="views" id="views"><button data-v="front">Front · وش</button><button data-v="side">Side · جنب</button><button data-v="top">Top · فوق</button><button id="spinBtn">Spin · لف</button></div>
+    <label>Upload your design (JPG / PNG) · ارفع التصميم</label>
     <input id="art" type="file" accept="image/*">
-    <label>حط التصميم على</label>
-    <select id="artMode"><option value="front">الوش بس</option><option value="all">كل الجوانب</option></select>
-    <div class="lbl" style="margin-top:10px">معاينة بس. اسحب العلبة بصباعك عشان تلفها.</div>
+    <label>Apply design to · حط التصميم على</label>
+    <select id="artMode"><option value="front">Front only · الوش بس</option><option value="all">All sides · كل الجوانب</option></select>
+    <div class="lbl" style="margin-top:10px">Preview only · معاينة بس. Drag the box to rotate it · اسحب العلبة عشان تلفها.</div>
   </div>
   <div class="card" style="grid-area:fm">
-    <h2>حاسبة سعر العلبة</h2>
-    <label>نوع الورق</label><select id="paper"></select>
-    <label>الكمية</label><input id="qty" type="number" step="100" value="1000">
+    <h2>Box price calculator · حاسبة سعر العلبة</h2>
+    <label>Paper type · نوع الورق</label><select id="paper"></select>
+    <label>Quantity · الكمية</label><input id="qty" type="number" step="100" value="1000">
     <div class="row3">
-      <div><label>الطول (سم)</label><input id="l" type="number" step="0.1" value="6"></div>
-      <div><label>العرض (سم)</label><input id="w" type="number" step="0.1" value="4"></div>
-      <div><label>الارتفاع (سم)</label><input id="h" type="number" step="0.1" value="10"></div>
+      <div><label>Length · الطول (cm)</label><input id="l" type="number" step="0.1" value="6"></div>
+      <div><label>Width · العرض (cm)</label><input id="w" type="number" step="0.1" value="4"></div>
+      <div><label>Height · الارتفاع (cm)</label><input id="h" type="number" step="0.1" value="10"></div>
     </div>
     <div class="row3">
-      <div><label>لسان اللصق (سم)</label><input id="lg" type="number" step="0.1" value="1.5"></div>
-      <div><label>لسان الغلاية (سم)</label><input id="lt" type="number" step="0.1" value="1.5"></div>
-      <div><label>صافي السكينة (سم)</label><input id="net" readonly placeholder="—"></div>
+      <div><label>Glue tongue · لسان اللصق (cm)</label><input id="lg" type="number" step="0.1" value="1.5"></div>
+      <div><label>Cap tongue · لسان الغلاية (cm)</label><input id="lt" type="number" step="0.1" value="1.5"></div>
+      <div><label>Net knife · صافي السكينة (cm)</label><input id="net" readonly placeholder="—"></div>
     </div>
-    <label>الفرخ</label>
-    <select id="sheetMode"><option value="std">ستاندرد (الأرخص تلقائي)</option><option value="custom">مخصص (اكتب المقاس)</option></select>
+    <label>Sheet · الفرخ</label>
+    <select id="sheetMode"><option value="std">Standard (cheapest auto) · ستاندرد</option><option value="custom">Custom size · مخصص</option></select>
     <div class="row3" id="customSheet" style="display:none">
-      <div><label>طول الفرخ (سم)</label><input id="cw" type="number" step="0.1" placeholder="50"></div>
-      <div><label>عرض الفرخ (سم)</label><input id="ch" type="number" step="0.1" placeholder="35"></div>
+      <div><label>Sheet length · طول الفرخ (cm)</label><input id="cw" type="number" step="0.1" placeholder="50"></div>
+      <div><label>Sheet width · عرض الفرخ (cm)</label><input id="ch" type="number" step="0.1" placeholder="35"></div>
     </div>
-    <label>الطباعة</label><select id="colors"></select>
-    <label>طبقة الحماية</label><select id="coat"></select>
-      <label>خدمات العلبة</label><div id="svc"></div>
-      <div id="trWrap" style="display:none"><label>النقل</label><div id="trBox"><label><input type="checkbox" id="tr"> نقل</label></div></div>
+    <label>Printing · الطباعة</label><select id="colors"></select>
+    <label>Protective layer · طبقة الحماية</label><select id="coat"></select>
+      <label>Box services · خدمات العلبة</label><div id="svc"></div>
+      <div id="trWrap" style="display:none"><label>Delivery · النقل</label><div id="trBox"><label><input type="checkbox" id="tr"> Delivery · نقل</label></div></div>
   </div>
   <div class="card" style="grid-area:pr">
-    <div class="lbl">السعر</div>
+    <div class="lbl">Price · السعر</div>
     <div class="price" id="total">—</div>
     <div id="unit" style="font-size:15px"></div>
     <div id="res"></div>
@@ -135,21 +138,21 @@ details summary{cursor:pointer;font-weight:700;font-size:16px}
 </div>
 
 <div class="card" id="sendCard">
-  <h2>إرسال الطلب للفريق</h2>
-  <label>اسم الطلب (اختياري)</label><input id="oTitle">
-  <label>المطلوب بالتفصيل / ملاحظات</label><textarea id="oNotes" rows="3"></textarea>
-  <p><button class="btn" id="sendBtn" disabled>حفظ الطلب وإرساله للفريق</button></p>
+  <h2>Send to the team · إرسال الطلب للفريق</h2>
+  <label>Order name (optional) · اسم الطلب</label><input id="oTitle">
+  <label>Details / notes · المطلوب بالتفصيل</label><textarea id="oNotes" rows="3"></textarea>
+  <p><button class="btn" id="sendBtn" disabled>Send order to the team · حفظ الطلب وإرساله</button></p>
   <div id="sendMsg" class="lbl"></div>
 </div>
 
 <div class="card hide" id="myCard">
-  <h2>طلبات مستنية تأكيد العميل</h2>
+  <h2>Waiting for customer confirmation · طلبات مستنية تأكيد العميل</h2>
   <div class="lbl">أول ما العميل يوافق اضغط "العميل أكد". الطلب بيتحول لأمر شغل ويروح للمدير.</div>
   <div id="myList"></div>
 </div>
 
 <div class="card">
-  <h2>المنتجة على الفرخ</h2>
+  <h2>Layout on the sheet · المنتجة على الفرخ</h2>
   <div class="lbl" id="layNote"></div>
   <div id="svg"></div>
 </div>
