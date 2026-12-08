@@ -110,6 +110,17 @@ details summary{cursor:pointer;font-weight:700;font-size:16px}
       <div><label>العرض (سم)</label><input id="w" type="number" step="0.1" value="4"></div>
       <div><label>الارتفاع (سم)</label><input id="h" type="number" step="0.1" value="10"></div>
     </div>
+    <div class="row3">
+      <div><label>لسان اللصق (سم)</label><input id="lg" type="number" step="0.1" value="1.5"></div>
+      <div><label>لسان الغلاية (سم)</label><input id="lt" type="number" step="0.1" value="1.5"></div>
+      <div><label>صافي السكينة (سم)</label><input id="net" readonly placeholder="—"></div>
+    </div>
+    <label>الفرخ</label>
+    <select id="sheetMode"><option value="std">ستاندرد (الأرخص تلقائي)</option><option value="custom">مخصص (اكتب المقاس)</option></select>
+    <div class="row3" id="customSheet" style="display:none">
+      <div><label>طول الفرخ (سم)</label><input id="cw" type="number" step="0.1" placeholder="50"></div>
+      <div><label>عرض الفرخ (سم)</label><input id="ch" type="number" step="0.1" placeholder="35"></div>
+    </div>
     <label>الطباعة</label><select id="colors"></select>
     <label>طبقة الحماية</label><select id="coat"></select>
       <label>خدمات العلبة</label><div id="svc"></div>
@@ -221,8 +232,8 @@ async function loadPublic() { const d = await getDoc('config/public'); if (!d ||
 
 /* ===== CALC START: the published table already contains the selling rates (profit folded in per quantity tier) ===== */
 // Montage (the owner's method). Sizes in mm.
-function montage(L, W, H, sh) {
-  const g = PUB.geo, t = 2 * (L + W) + g.glue, p = H + W + g.tuck, extra = W + g.tuck;
+function montage(L, W, H, sh, g0) {
+  const g = g0 || PUB.geo, t = 2 * (L + W) + g.glue, p = H + W + g.tuck, extra = W + g.tuck;
   let best = null;
   for (const rot of [0, 1]) {
     const a = (rot ? sh.h : sh.w) - 2 * g.margin, b = (rot ? sh.w : sh.h) - 2 * g.margin;
@@ -243,9 +254,18 @@ function calcPublic(i) {
   const t = c.tiers.find(x => qty >= x.from && (x.to === null || x.to === undefined || qty <= x.to));
   if (!t) return {error: 'مفيش شريحة سعر للكمية دي.'};
   const k = t.r, plates = col.plates, cr = t.coat[coat.id], svcIds = String(i.svc || '').split(',').map(x => x.trim()).filter(x => t.svc[x]);
+  const g = Object.assign({}, c.geo);                            // custom tongues (cm) override the published ones
+  if (+i.lg > 0) g.glue = +i.lg * 10;
+  if (+i.lt > 0) g.tuck = +i.lt * 10;
+  let sheets = c.sheets;                                         // custom sheet: priced like the smallest standard sheet that covers it
+  if (+i.cw > 0 && +i.ch > 0) {
+    const cw = +i.cw * 10, chh = +i.ch * 10, by = [...c.sheets].sort((a, b) => a.w * a.h - b.w * b.h);
+    const base = by.find(x => (x.w >= cw && x.h >= chh) || (x.w >= chh && x.h >= cw)) || by[by.length - 1];
+    sheets = [Object.assign({}, base, {w: cw, h: chh, n: i.cw + '×' + i.ch})];
+  }
   let best = null;
-  for (const sh of c.sheets) {                                   // try every sheet size, keep the cheapest
-    const im = montage(L, W, H, sh);
+  for (const sh of sheets) {                                     // try every sheet size, keep the cheapest
+    const im = montage(L, W, H, sh, g);
     if (!im) continue;
     const ups = im.ups, SL = sh.w / 10, SW = sh.h / 10, sr = t.sheets[sh.id];
     const M0 = qty / ups + r.makeready + Math.ceil(qty / ups * r.waste_pct / 100);   // sheets (سحبات)
@@ -260,7 +280,7 @@ function calcPublic(i) {
   }
   if (!best) return {error: 'المقاس ده مش داخل على الفروخ المتاحة.'};
   const unit = Math.ceil(best.total / qty * 100 - 1e-9) / 100;
-  return {qty, unit, price: Math.round(unit * qty), ups: best.ups, layout: Object.assign({sheet: best.sh}, best.im)};
+  return {qty, unit, price: Math.round(unit * qty), ups: best.ups, layout: Object.assign({sheet: best.sh}, best.im), geo: g};
 }
 /* ===== CALC END ===== */
 
@@ -268,7 +288,8 @@ async function init() {
   try {
     PUB = await loadPublic();
     if (PUB.v !== 2) throw new Error('جدول الأسعار بيتحدّث. جرّب بعد شوية.');
-    CFG = PUB.geo;
+    CFG = PUB.geo; $('lg').value = PUB.geo.glue / 10; $('lt').value = PUB.geo.tuck / 10;
+    $('sheetMode').onchange = () => { $('customSheet').style.display = $('sheetMode').value === 'custom' ? '' : 'none'; run(); };
     const fill = (id, list, sel) => $(id).innerHTML = list.map(x => `<option value="${esc(x.id)}"${x.id === sel ? ' selected' : ''}>${esc(x.name)}</option>`).join('');
     fill('paper', PUB.papers); fill('colors', PUB.colors, 'cmyk4'); fill('coat', PUB.coat);
     $('svc').innerHTML = PUB.services.map(x => `<label><input type="checkbox" value="${esc(x.id)}"> ${esc(x.name)}</label>`).join('');
@@ -284,7 +305,7 @@ function refreshSend() {
 function specFromForm() {
   const sel = id => { const o = $(id).options[$(id).selectedIndex]; return o ? o.text : ''; };
   const checked = [...document.querySelectorAll('#svc input:checked')];
-  return {l: +$('l').value, w: +$('w').value, h: +$('h').value, qty: Math.floor(+$('qty').value), paper: $('paper').value, colors: $('colors').value, coat: $('coat').value,
+  return {l: +$('l').value, w: +$('w').value, h: +$('h').value, lg: +$('lg').value, lt: +$('lt').value, cw: $('sheetMode').value === 'custom' ? +$('cw').value : 0, ch: $('sheetMode').value === 'custom' ? +$('ch').value : 0, qty: Math.floor(+$('qty').value), paper: $('paper').value, colors: $('colors').value, coat: $('coat').value,
     svc: checked.map(i => i.value).join(','), tr: $('tr') && $('tr').checked ? 1 : 0,
     labels: {paper: sel('paper'), colors: sel('colors'), coat: sel('coat'), svc: checked.map(i => i.parentElement.textContent.trim()), delivery: $('tr') && $('tr').checked}};
 }
@@ -343,7 +364,8 @@ async function sendOrder() {
 
 async function run() {
   const id = ++reqId, q = {};
-  ['paper', 'qty', 'l', 'w', 'h', 'colors', 'coat'].forEach(i => q[i] = $(i).value);
+  ['paper', 'qty', 'l', 'w', 'h', 'colors', 'coat', 'lg', 'lt'].forEach(i => q[i] = $(i).value);
+  const cu = $('sheetMode').value === 'custom'; q.cw = cu ? $('cw').value : ''; q.ch = cu ? $('ch').value : '';
   q.svc = [...document.querySelectorAll('#svc input:checked')].map(i => i.value).join(',');
   q.tr = $('tr') && $('tr').checked ? 1 : 0;
     let r;
@@ -354,8 +376,9 @@ function show(r) {
   LAST = r.error ? null : r; refreshSend();
   if (r.error) {
     $('total').textContent = '—'; $('unit').innerHTML = '<span class="err">' + r.error + '</span>'; $('res').innerHTML = '';
-    $('svg').innerHTML = ''; $('layNote').textContent = ''; return;
+    $('svg').innerHTML = ''; $('layNote').textContent = ''; $('net').value = ''; return;
   }
+  CFG = r.geo || PUB.geo;
   const y = r.layout, d = {sheet: y.sheet, m: y, L: +$('l').value * 10, W: +$('w').value * 10, H: +$('h').value * 10};
   $('total').textContent = fmt(r.qty) + ' علبة';
   $('unit').textContent = 'الطلب جاهز للإرسال. السعر بيظهر لقسم الحسابات بس.';
@@ -363,6 +386,7 @@ function show(r) {
     <tr><td>مقاس العلبة</td><td>${fx(d.L/10)} × ${fx(d.W/10)} × ${fx(d.H/10)} سم</td></tr></table>`;
   $('layNote').textContent = `كل مستطيل مرقم = علبة مفرودة. الوردي = الغطا ولسان القفل، والعلب اللي جنب بعض بتدخل في بعض فكل علبة زيادة بتضيف طول غطا واحد. المنتجة: ${y.q} × ${y.u} = ${r.ups} علبة على فرخ ${y.sheet.n} سم (صافي السكينة ${fx(y.netX/10)} × ${fx(y.netY/10)} سم).`;
   $('svg').innerHTML = draw(d);
+  $('net').value = fx(y.netX / 10) + ' × ' + fx(y.netY / 10);
 }
 
 /* ============ 3D BOX PREVIEW ============ */
@@ -437,7 +461,7 @@ $('art').addEventListener('change', e => {
 });
 $('artMode').addEventListener('input', box3d);
 const later = () => { box3d(); clearTimeout(tm); tm = setTimeout(run, 350); };
-['paper', 'qty', 'l', 'w', 'h', 'colors', 'coat'].forEach(i => $(i).addEventListener('input', later));
+['paper', 'qty', 'l', 'w', 'h', 'colors', 'coat', 'lg', 'lt', 'cw', 'ch'].forEach(i => $(i).addEventListener('input', later));
 $('svc').addEventListener('input', later);
 if ($('tr')) $('tr').addEventListener('input', later);
 $('cName').addEventListener('input', refreshSend);
