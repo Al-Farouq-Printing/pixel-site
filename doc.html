@@ -94,7 +94,8 @@ async function loadProfile() {
   S.role = S.admin ? 'admin' : (staff && staff.active !== false && !staff.deleted ? String(staff.role || '') : '');
   let perms = {}; try { const d = await getDoc('config/permissions'); if (d && d.json) perms = JSON.parse(d.json); } catch (e) {}
   const p = perms[S.role];
-  S.price = S.admin || (p && typeof p.price === 'boolean' ? p.price : S.role === 'accounts');
+  const wp = staff && staff.webPrice ? String(staff.webPrice) : 'dept';   // set per employee by the manager: yes / no / by department
+  S.price = S.admin || (wp === 'yes' ? true : wp === 'no' ? false : (p && typeof p.price === 'boolean' ? p.price : S.role === 'accounts'));
   S.docs = S.admin || S.role === 'accounts';
 }
 function signOut() { try { localStorage.removeItem(SESS); } catch (e) {} location.reload(); }
