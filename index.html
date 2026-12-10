@@ -48,13 +48,13 @@ details summary{cursor:pointer;font-weight:700;font-size:16px}
 #box{position:relative;width:0;height:0;transform-style:preserve-3d}
 .face{position:absolute;left:0;top:0;transform-style:preserve-3d}
 .face .out,.face .in{position:absolute;inset:0;backface-visibility:hidden;border:1px solid rgba(0,0,0,.3);overflow:hidden}
-.face .out{background:#f1e7d6}.face .out.art{background:var(--art) center/cover no-repeat}
-.face .in{background:#e4d8c2;transform:rotateY(180deg)}
+.face .out{background:#ffffff}.face .out.art{background:var(--art) center/cover no-repeat}
+.face .in{background:#f0f0f0;transform:rotateY(180deg)}
 .f-right .out{filter:brightness(.9)}.f-left .out{filter:brightness(.82)}.f-back .out{filter:brightness(.8)}.f-bottom .out{filter:brightness(.7)}.f-lid .out{filter:brightness(1.06)}
 #hinge{position:absolute;left:0;top:0;transform-style:preserve-3d;transition:transform .8s}
 #flat{display:none;position:relative}
-.fp{position:absolute;box-sizing:border-box;background:#f1e7d6;border:1px solid rgba(0,0,0,.35)}
-.fp.art{background:var(--art) center/cover no-repeat}.fp.flap{background:#e6d9c0}.fp.glue{background:#ddd0b6}
+.fp{position:absolute;box-sizing:border-box;background:#ffffff;border:1px solid rgba(0,0,0,.35)}
+.fp.art{background:var(--art) center/cover no-repeat}.fp.flap{background:#efefef}.fp.glue{background:#e0e0e0}
 .modes{margin:0 0 12px}
 .hide{display:none}#login{max-width:420px;margin:40px auto}.ok{color:#0a8a3c}
 #svc label,#trBox label{display:flex;align-items:center;gap:10px;margin:8px 0;font-size:14px;color:var(--text)}#svc input,#trBox input{width:auto}
@@ -70,6 +70,21 @@ details summary{cursor:pointer;font-weight:700;font-size:16px}
 .own{display:none}body.owner .own{display:block}body.owner table.own{display:table}
 @media(max-width:800px){.grid{grid-template-columns:1fr;grid-template-areas:"fm" "pv" "pr"}}
 </style>
+<style>
+:root{--red:#e11d48}
+@media (prefers-color-scheme:dark){:root{--field:#35353d;--line:#5c5c68}}
+@media (prefers-color-scheme:light){:root{--field:#ffffff;--line:#b4b4c0}}
+input,select,textarea{border:1.5px solid var(--line)!important;transition:border-color .2s,box-shadow .2s}
+input:focus,select:focus,textarea:focus{border-color:var(--red)!important;box-shadow:0 0 0 3px rgba(225,29,72,.2)}
+.card{animation:rise .5s ease both;transition:transform .25s,box-shadow .25s}.card:hover{transform:translateY(-2px);box-shadow:0 8px 24px rgba(0,0,0,.12)}
+@keyframes rise{from{opacity:0;transform:translateY(12px)}to{opacity:1;transform:none}}
+.btn{background:linear-gradient(135deg,#f43f5e,#be123c)!important;border:0!important;box-shadow:0 4px 14px rgba(225,29,72,.35);transition:transform .15s,box-shadow .2s}
+.btn:hover{transform:translateY(-1px)}.btn:active{transform:scale(.97)}.btn:disabled{opacity:.5;box-shadow:none}
+.btn.ghost{background:var(--field)!important;box-shadow:none;border:1.5px solid var(--line)!important}
+.price{background:linear-gradient(135deg,#f43f5e,#be123c);-webkit-background-clip:text;background-clip:text;color:transparent}
+</style>
+
+<style>header{direction:ltr}</style>
 </head>
 <body>
 <header>
@@ -82,6 +97,10 @@ details summary{cursor:pointer;font-weight:700;font-size:16px}
 <div id="initErr" class="err" style="padding:0 5vw"></div>
 
 <main id="app" class="hide">
+<details id="staffCard" class="card"><summary><b>Staff sign-in · دخول الموظفين</b> <span class="lbl">(لعرض السعر)</span> <span id="who" class="lbl"></span></summary>
+  <label>Email · الإيميل</label><input id="lEmail" type="email" dir="ltr">
+  <label>Password · كلمة السر</label><input id="lPass" type="password" dir="ltr">
+  <p><button class="btn" id="loginBtn">Sign in · دخول</button></p><div id="loginMsg" class="err"></div></details>
 <h1>Pricing</h1>
 <div class="card" id="custCard">
   <h2>Customer · بيانات العميل</h2>
@@ -118,6 +137,13 @@ details summary{cursor:pointer;font-weight:700;font-size:16px}
       <div><label>Cap tongue · لسان الغلاية (cm)</label><input id="lt" type="number" step="0.1" value="1.5"></div>
       <div><label>Net knife · صافي السكينة (cm)</label><input id="net" readonly placeholder="—"></div>
     </div>
+    <label>Net knife mode · صافي السكينة</label>
+    <select id="nkMode"><option value="auto">Automatic · تلقائي</option><option value="manual">Manual · يدوي</option></select>
+    <div class="row3" id="nkManual" style="display:none">
+      <div><label>Knife length · طول السكينة (cm)</label><input id="nkx" type="number" step="0.1"></div>
+      <div><label>Knife width · عرض السكينة (cm)</label><input id="nky" type="number" step="0.1"></div>
+      <div><label>Units · عدد الوحدات</label><input id="nku" type="number" step="1"></div>
+    </div>
     <label>Sheet · الفرخ</label>
     <select id="sheetMode"><option value="std">Standard (cheapest auto) · ستاندرد</option><option value="custom">Custom size · مخصص</option></select>
     <div class="row3" id="customSheet" style="display:none">
@@ -130,8 +156,7 @@ details summary{cursor:pointer;font-weight:700;font-size:16px}
       <div id="trWrap" style="display:none"><label>Delivery · النقل</label><div id="trBox"><label><input type="checkbox" id="tr"> Delivery · نقل</label></div></div>
   </div>
   <div class="card" style="grid-area:pr">
-    <div class="lbl">Price · السعر</div>
-    <div class="price" id="total">—</div>
+        <div class="price" id="total">—</div>
     <div id="unit" style="font-size:15px"></div>
     <div id="res"></div>
   </div>
@@ -202,7 +227,7 @@ function draw(d) {
 
 /* ============ PRICE (calculated on the server) ============ */
 let reqId = 0, tm;
-let PUB = null, LAST = null;
+let PUB = null, LAST = null, S = null, CAN_PRICE = false;
 
 /* ============ Firebase (REST): login + Firestore ============ */
 const FS = `https://firestore.googleapis.com/v1/projects/${FIREBASE_PROJECT}/databases/(default)/documents`;
@@ -211,7 +236,7 @@ const nowIso = () => new Date().toISOString();
 const authMsg = j => { const m = (j.error && j.error.message) || ''; return ({INVALID_LOGIN_CREDENTIALS: 'الإيميل أو كلمة السر غلط', EMAIL_NOT_FOUND: 'الإيميل ده مش متسجل', INVALID_PASSWORD: 'كلمة السر غلط', TOO_MANY_ATTEMPTS_TRY_LATER: 'محاولات كتير، استنى شوية'})[m] || m || 'خطأ في الدخول'; };
 async function fsCall(method, url, body) {
   const u = url + (url.includes('?') ? '&' : '?') + 'key=' + FIREBASE_API_KEY;
-  return fetch(u, {method, headers: {'Content-Type': 'application/json'}, body: body ? JSON.stringify(body) : undefined});
+  return fetch(u, {method, headers: Object.assign({'Content-Type': 'application/json'}, S && S.token ? {Authorization: 'Bearer ' + S.token} : {}), body: body ? JSON.stringify(body) : undefined});
 }
 const fsErr = async r => { let m = ''; try { m = (await r.json()).error.message || ''; } catch (e) {} return /permission/i.test(m) ? 'مش مسموح (قواعد Firestore أو صلاحية الحساب)' : (m || ('خطأ ' + r.status)); };
 const encV = v => typeof v === 'boolean' ? {booleanValue: v} : Number.isInteger(v) ? {integerValue: String(v)} : typeof v === 'number' ? {doubleValue: v} : v === null ? {nullValue: null} : {stringValue: String(v)};
@@ -231,6 +256,50 @@ async function patchRaw(path, enc) {
   const r = await fsCall('PATCH', `${FS}/${path}?${q}`, {fields: enc}); if (!r.ok) throw new Error(await fsErr(r));
 }
 const setFields = (path, obj) => patchRaw(path, Object.fromEntries(Object.entries(obj).map(([k, v]) => [k, encV(v)])));
+/* ===== shared: staff session (remembered) ===== */
+const SESS = 'pixel_sess';
+async function idt(url, body, form) {
+  const r = await fetch(url + '?key=' + FIREBASE_API_KEY, {method: 'POST', headers: {'Content-Type': form ? 'application/x-www-form-urlencoded' : 'application/json'}, body: form ? new URLSearchParams(body).toString() : JSON.stringify(body)});
+  const j = await r.json(); if (!r.ok) throw new Error(authMsg(j)); return j;
+}
+async function signIn(email, pass) {
+  const j = await idt('https://identitytoolkit.googleapis.com/v1/accounts:signInWithPassword', {email, password: pass, returnSecureToken: true});
+  S = {token: j.idToken, refresh: j.refreshToken, uid: j.localId, email: j.email || email};
+  try { localStorage.setItem(SESS, JSON.stringify({refresh: S.refresh, email: S.email})); } catch (e) {}
+}
+async function restoreSession() {
+  let o = null; try { o = JSON.parse(localStorage.getItem(SESS) || 'null'); } catch (e) {}
+  if (!o || !o.refresh) return false;
+  try {
+    const j = await idt('https://securetoken.googleapis.com/v1/token', {grant_type: 'refresh_token', refresh_token: o.refresh}, true);
+    S = {token: j.id_token, refresh: j.refresh_token, uid: j.user_id, email: o.email};
+    localStorage.setItem(SESS, JSON.stringify({refresh: S.refresh, email: S.email})); return true;
+  } catch (e) { return false; }
+}
+async function loadProfile() {
+  let staff = null; try { staff = await getDoc('staff/' + S.uid); } catch (e) {}
+  S.admin = String(S.email).toLowerCase() === ADMIN_EMAIL;
+  S.role = S.admin ? 'admin' : (staff && staff.active !== false && !staff.deleted ? String(staff.role || '') : '');
+  let perms = {}; try { const d = await getDoc('config/permissions'); if (d && d.json) perms = JSON.parse(d.json); } catch (e) {}
+  const p = perms[S.role];
+  S.price = S.admin || (p && typeof p.price === 'boolean' ? p.price : S.role === 'accounts');
+  S.docs = S.admin || S.role === 'accounts';
+}
+function signOut() { try { localStorage.removeItem(SESS); } catch (e) {} location.reload(); }
+/* gate: need = 'price' | 'docs' */
+async function startGate(need, ready) {
+  const ok = () => need === 'docs' ? S.docs : S.price;
+  const showLogin = m => { $('loginCard').style.display = ''; $('app').style.display = 'none'; $('loginMsg').textContent = m || ''; };
+  const go = () => { $('loginCard').style.display = 'none'; $('app').style.display = ''; if ($('who')) $('who').innerHTML = esc(S.email) + ' · <a href="#" id="outLink">خروج</a>'; if ($('outLink')) $('outLink').onclick = e => { e.preventDefault(); signOut(); }; ready(); };
+  if (await restoreSession()) { await loadProfile(); if (ok()) return go(); showLogin('الحساب ده مش مسموح له بالصفحة دي. اطلب من المدير يفتح الصلاحية.'); }
+  else showLogin('');
+  $('loginBtn').onclick = async () => {
+    $('loginMsg').textContent = '...';
+    try { await signIn($('lEmail').value.trim(), $('lPass').value); await loadProfile(); if (ok()) go(); else $('loginMsg').textContent = 'الحساب ده مش مسموح له بالصفحة دي.'; }
+    catch (e) { $('loginMsg').textContent = e.message; }
+  };
+}
+
 async function loadPublic() { const d = await getDoc('config/public'); if (!d || !d.json) throw new Error('جدول الأسعار مش موجود. افتح تطبيق المدير مرة.'); return JSON.parse(d.json); }
 
 /* ===== CALC START: the published table already contains the selling rates (profit folded in per quantity tier) ===== */
@@ -266,9 +335,11 @@ function calcPublic(i) {
     const base = by.find(x => (x.w >= cw && x.h >= chh) || (x.w >= chh && x.h >= cw)) || by[by.length - 1];
     sheets = [Object.assign({}, base, {w: cw, h: chh, n: i.cw + '×' + i.ch})];
   }
+  const mn = i.nk === 'manual' && +i.nkx > 0 && +i.nky > 0 && +i.nku > 0 ? {x: +i.nkx * 10, y: +i.nky * 10, n: Math.floor(+i.nku)} : null;   // manual net knife
+  const manualIm = sh => { const fit = (a, b) => mn.x <= a - 2 * g.margin && mn.y <= b - 2 * g.margin, f0 = fit(sh.w, sh.h), f1 = fit(sh.h, sh.w); return f0 || f1 ? {ups: mn.n, q: mn.n, u: 1, rot: f0 ? 0 : 1, p: mn.x / mn.n, t: mn.y, extra: 0, netX: mn.x, netY: mn.y} : null; };
   let best = null;
   for (const sh of sheets) {                                     // try every sheet size, keep the cheapest
-    const im = montage(L, W, H, sh, g);
+    const im = mn ? manualIm(sh) : montage(L, W, H, sh, g);
     if (!im) continue;
     const ups = im.ups, SL = sh.w / 10, SW = sh.h / 10, sr = t.sheets[sh.id];
     const M0 = qty / ups + r.makeready + Math.ceil(qty / ups * r.waste_pct / 100);   // sheets (سحبات)
@@ -292,6 +363,7 @@ async function init() {
     PUB = await loadPublic();
     if (PUB.v !== 2) throw new Error('جدول الأسعار بيتحدّث. جرّب بعد شوية.');
     CFG = PUB.geo; $('lg').value = PUB.geo.glue / 10; $('lt').value = PUB.geo.tuck / 10;
+    $('nkMode').onchange = () => { $('nkManual').style.display = $('nkMode').value === 'manual' ? '' : 'none'; run(); };
     $('sheetMode').onchange = () => { $('customSheet').style.display = $('sheetMode').value === 'custom' ? '' : 'none'; run(); };
     const fill = (id, list, sel) => $(id).innerHTML = list.map(x => `<option value="${esc(x.id)}"${x.id === sel ? ' selected' : ''}>${esc(x.name)}</option>`).join('');
     fill('paper', PUB.papers); fill('colors', PUB.colors, 'cmyk4'); fill('coat', PUB.coat);
@@ -300,17 +372,20 @@ async function init() {
     $('qty').min = PUB.min_qty;
     $('app').classList.remove('hide');
     box3d(); run();
+    const who = () => { $('who').textContent = S ? S.email + (CAN_PRICE ? '' : ' (من غير صلاحية السعر)') : ''; };
+    $('loginBtn').onclick = async () => { $('loginMsg').textContent = '...'; try { await signIn($('lEmail').value.trim(), $('lPass').value); await loadProfile(); CAN_PRICE = !!S.price; $('loginMsg').textContent = ''; who(); $('staffCard').open = false; run(); } catch (e) { $('loginMsg').textContent = e.message; } };
+    try { if (await restoreSession()) { await loadProfile(); CAN_PRICE = !!S.price; who(); run(); } } catch (e) {}
   } catch (e) { $('initErr').textContent = e.message; }
 }
 function refreshSend() {
   $('sendBtn').disabled = !(LAST && $('cName').value.trim() && $('cPhone').value.trim());
 }
 function specFromForm() {
-  const sel = id => { const o = $(id).options[$(id).selectedIndex]; return o ? o.text : ''; };
+  const sel = id => { const o = $(id).options[$(id).selectedIndex]; return o ? (o.dataset.orig || o.text) : ''; };
   const checked = [...document.querySelectorAll('#svc input:checked')];
-  return {l: +$('l').value, w: +$('w').value, h: +$('h').value, lg: +$('lg').value, lt: +$('lt').value, cw: $('sheetMode').value === 'custom' ? +$('cw').value : 0, ch: $('sheetMode').value === 'custom' ? +$('ch').value : 0, qty: Math.floor(+$('qty').value), paper: $('paper').value, colors: $('colors').value, coat: $('coat').value,
+  return {l: +$('l').value, w: +$('w').value, h: +$('h').value, lg: +$('lg').value, lt: +$('lt').value, nk: $('nkMode').value, nkx: +$('nkx').value, nky: +$('nky').value, nku: +$('nku').value, cw: $('sheetMode').value === 'custom' ? +$('cw').value : 0, ch: $('sheetMode').value === 'custom' ? +$('ch').value : 0, qty: Math.floor(+$('qty').value), paper: $('paper').value, colors: $('colors').value, coat: $('coat').value,
     svc: checked.map(i => i.value).join(','), tr: $('tr') && $('tr').checked ? 1 : 0,
-    labels: {paper: sel('paper'), colors: sel('colors'), coat: sel('coat'), svc: checked.map(i => i.parentElement.textContent.trim()), delivery: $('tr') && $('tr').checked}};
+    labels: {paper: sel('paper'), colors: sel('colors'), coat: sel('coat'), svc: checked.map(i => (i.parentElement.dataset.orig || i.parentElement.textContent).trim()), delivery: $('tr') && $('tr').checked}};
 }
 const hash53 = str => { let h1 = 0xdeadbeef, h2 = 0x41c6ce57; for (let i = 0; i < str.length; i++) { const c = str.charCodeAt(i); h1 = Math.imul(h1 ^ c, 2654435761); h2 = Math.imul(h2 ^ c, 1597334677); }
   h1 = Math.imul(h1 ^ (h1 >>> 16), 2246822507) ^ Math.imul(h2 ^ (h2 >>> 13), 3266489909); h2 = Math.imul(h2 ^ (h2 >>> 16), 2246822507) ^ Math.imul(h1 ^ (h1 >>> 13), 3266489909);
@@ -339,12 +414,17 @@ function renderMy() {
   $('myList').querySelectorAll('button[data-id]').forEach(b => b.onclick = () => confirmOrder(b.dataset.id, b));
 }
 async function confirmOrder(id, btn) {
-  if (!confirm('العميل وافق على الطلب؟ هيتحول لأمر شغل ويروح للمدير.')) return;
+  if (!confirm(tr('العميل وافق على الطلب؟ هيتحول لأمر شغل ويروح للمدير.'))) return;
   btn.disabled = true;
   try {
     await setFields('orders/' + id, {status: 'pending', confirmedAt: nowIso()});
     const l = MY(); const o = l.find(x => x.id === id); if (o) o.done = true; saveMY(l);
-  } catch (e) { btn.disabled = false; alert('ماتأكدش: الطلب اتأكد قبل كده أو اتغيّر. شوفه في تطبيق الفريق.'); }
+  } catch (e) { btn.disabled = false; alert(tr('ماتأكدش: الطلب اتأكد قبل كده أو اتغيّر. شوفه في تطبيق الفريق.')); }
+}
+async function createTasks(oid, title, cname) {          // the design / montage / accounts departments see the order right away
+  for (const d of ['design', 'montage', 'accounts']) {
+    try { await setFields('tasks/' + oid + '_' + d, {orderId: oid, dept: d, orderTitle: title, customerName: cname, status: 'todo', note: '', updatedBy: '', updatedAt: nowIso(), deleted: false}); } catch (e) {}
+  }
 }
 async function sendOrder() {
   const msg = t => { $('sendMsg').className = 'lbl'; $('sendMsg').textContent = t; };
@@ -357,6 +437,7 @@ async function sendOrder() {
     msg('بعمل فولدر العميل وبسجل الطلب...');
     const cid = await ensureCustomer(c);
     const oid = await createOrder({c, cid, title, notes, spec, quote: r});
+    await createTasks(oid, title, c.name);
     const l = MY(); l.unshift({id: oid, title, cname: c.name, total: r.price, done: false}); saveMY(l);
     $('oNotes').value = ''; $('oTitle').value = '';
     $('sendMsg').className = 'lbl ok'; $('sendMsg').textContent = '✔ الطلب اتبعت لتطبيق الفريق واتعمل فولدر للعميل. لما العميل يوافق اضغط "العميل أكد" تحت.';
@@ -369,6 +450,7 @@ async function run() {
   const id = ++reqId, q = {};
   ['paper', 'qty', 'l', 'w', 'h', 'colors', 'coat', 'lg', 'lt'].forEach(i => q[i] = $(i).value);
   const cu = $('sheetMode').value === 'custom'; q.cw = cu ? $('cw').value : ''; q.ch = cu ? $('ch').value : '';
+  q.nk = $('nkMode').value; q.nkx = $('nkx').value; q.nky = $('nky').value; q.nku = $('nku').value;
   q.svc = [...document.querySelectorAll('#svc input:checked')].map(i => i.value).join(',');
   q.tr = $('tr') && $('tr').checked ? 1 : 0;
     let r;
@@ -383,8 +465,8 @@ function show(r) {
   }
   CFG = r.geo || PUB.geo;
   const y = r.layout, d = {sheet: y.sheet, m: y, L: +$('l').value * 10, W: +$('w').value * 10, H: +$('h').value * 10};
-  $('total').textContent = fmt(r.qty) + ' علبة';
-  $('unit').textContent = 'الطلب جاهز للإرسال. السعر بيظهر لقسم الحسابات بس.';
+  if (CAN_PRICE) { $('total').textContent = fmt(r.price) + ' جنيه'; $('unit').textContent = fmt(r.unit, 2) + ' جنيه للعلبة × ' + fmt(r.qty) + ' علبة'; }
+  else { $('total').textContent = fmt(r.qty) + ' علبة'; $('unit').textContent = ''; }
   $('res').innerHTML = `<table><tr><td>العلب في الفرخ</td><td>${r.ups} (${y.q} × ${y.u}) على فرخ ${y.sheet.n} سم</td></tr>
     <tr><td>مقاس العلبة</td><td>${fx(d.L/10)} × ${fx(d.W/10)} × ${fx(d.H/10)} سم</td></tr></table>`;
   $('layNote').textContent = `كل مستطيل مرقم = علبة مفرودة. الوردي = الغطا ولسان القفل، والعلب اللي جنب بعض بتدخل في بعض فكل علبة زيادة بتضيف طول غطا واحد. المنتجة: ${y.q} × ${y.u} = ${r.ups} علبة على فرخ ${y.sheet.n} سم (صافي السكينة ${fx(y.netX/10)} × ${fx(y.netY/10)} سم).`;
@@ -464,7 +546,7 @@ $('art').addEventListener('change', e => {
 });
 $('artMode').addEventListener('input', box3d);
 const later = () => { box3d(); clearTimeout(tm); tm = setTimeout(run, 350); };
-['paper', 'qty', 'l', 'w', 'h', 'colors', 'coat', 'lg', 'lt', 'cw', 'ch'].forEach(i => $(i).addEventListener('input', later));
+['paper', 'qty', 'l', 'w', 'h', 'colors', 'coat', 'lg', 'lt', 'cw', 'ch', 'nkx', 'nky', 'nku'].forEach(i => $(i).addEventListener('input', later));
 $('svc').addEventListener('input', later);
 if ($('tr')) $('tr').addEventListener('input', later);
 $('cName').addEventListener('input', refreshSend);
@@ -472,6 +554,80 @@ $('cPhone').addEventListener('input', refreshSend);
 $('sendBtn').onclick = sendOrder;
 renderMy();
 init();
+/* ===== language switch: everything Arabic or everything English ===== */
+(function () {
+  const PAIRS = [
+    ['(لعرض السعر)', '(to see prices)'], ['أول ما العميل يوافق اضغط "العميل أكد". الطلب بيتحول لأمر شغل ويروح للمدير.', 'When the customer agrees press "Customer confirmed". The order becomes a work order and goes to the manager.'],
+    ['مثال: آجل شهر', 'e.g. 30 days credit'], ['شركة ...', 'Company ...'],
+    ['عرض سعر سريع', 'Quick quote'], ['اكتب المقاسات والمواصفات والسعر يظهر تحت', 'Enter sizes and specs, the price shows below'], ['دخول الموظفين', 'Staff sign-in'],
+    ['اكتب الإيميل وكلمة السر اللي المدير عملهم لك. الدخول بيتحفظ.', 'Enter the email and password the manager made for you. Sign-in is remembered.'],
+    ['الإيميل', 'Email'], ['كلمة السر', 'Password'], ['دخول', 'Sign in'], ['مواصفات العلبة', 'Box specs'], ['اسم / وصف العلبة', 'Box name / description'], ['الكمية', 'Quantity'], ['نوع الورق', 'Paper type'],
+    ['الطول (سم)', 'Length (cm)'], ['العرض (سم)', 'Width (cm)'], ['الارتفاع (سم)', 'Height (cm)'], ['لسان اللصق (سم)', 'Glue tongue (cm)'], ['لسان الغلاية (سم)', 'Cap tongue (cm)'], ['صافي السكينة (سم)', 'Net knife (cm)'],
+    ['صافي السكينة', 'Net knife'], ['تلقائي', 'Automatic'], ['يدوي (اكتب المقاس وعدد الوحدات)', 'Manual (type size and units)'], ['طول السكينة (سم)', 'Knife length (cm)'], ['عرض السكينة (سم)', 'Knife width (cm)'], ['عدد الوحدات', 'Units per sheet'],
+    ['الفرخ', 'Sheet'], ['ستاندرد (الأرخص تلقائي)', 'Standard (cheapest auto)'], ['مخصص (اكتب المقاس)', 'Custom (type the size)'], ['طول الفرخ (سم)', 'Sheet length (cm)'], ['عرض الفرخ (سم)', 'Sheet width (cm)'],
+    ['الطباعة', 'Printing'], ['طبقة الحماية', 'Protective layer'], ['خدمات العلبة', 'Box services'], ['النقل', 'Delivery'], ['نقل', 'Delivery'], ['السعر', 'Price'], ['تفاصيل التقسيم', 'Layout details'],
+    ['أضف للعرض', 'Add to quote'], ['بنود عرض السعر', 'Quote items'], ['اسم الشركة / العميل', 'Company / customer'], ['طريقة الدفع', 'Payment'], ['بالختم (ألغي العلامة لو عايز من غير ختم)', 'With stamp (untick for no stamp)'],
+    ['حفظ / مشاركة صورة', 'Save / share image'], ['طباعة / PDF', 'Print / PDF'], ['خروج', 'Sign out'], ['حذف', 'Delete'], ['سعر الوحدة', 'Unit price'], ['علبة', 'box'],
+    ['(من غير صلاحية السعر)', '(no price permission)'], ['العميل أكد', 'Customer confirmed'], ['✔ اتأكد وراح للمدير', '✔ Confirmed, sent to the manager'], ['اكتب اسم الشركة ورقم التليفون', 'Enter the company name and phone'],
+    ['الإيميل أو كلمة السر غلط', 'Wrong email or password'], ['الإيميل ده مش متسجل', 'This email is not registered'], ['الحساب ده مش مسموح له بالصفحة دي.', 'This account is not allowed on this page.'],
+    ['الحساب ده مش مسموح له بالصفحة دي. اطلب من المدير يفتح الصلاحية.', 'This account is not allowed on this page. Ask the manager to enable access.'],
+    ['الطول والعرض والارتفاع لازم يكونوا بين 1 و40 سم.', 'Length, width and height must be between 1 and 40 cm.'], ['المقاس ده مش داخل على الفروخ المتاحة.', 'This size does not fit the available sheets.'],
+    ['بعمل فولدر العميل وبسجل الطلب...', 'Creating the customer folder and saving the order...'], ['جدول الأسعار بيتحدّث. جرّب بعد شوية.', 'Prices are being updated. Try again shortly.'],
+    ['جدول الأسعار مش موجود. افتح تطبيق المدير مرة.', 'Price table not found. Open the admin app once.'], ['خطأ في الدخول', 'Sign-in error'], ['كلمة السر غلط', 'Wrong password'],
+    ['كمّل بيانات الطلب الأول', 'Complete the order details first'], ['كمّل كل الخانات.', 'Fill in all fields.'], ['ماتأكدش: الطلب اتأكد قبل كده أو اتغيّر. شوفه في تطبيق الفريق.', 'Not confirmed: the order was already confirmed or changed. Check the team app.'],
+    ['محاولات كتير، استنى شوية', 'Too many attempts, wait a bit'], ['مش مسموح (قواعد Firestore أو صلاحية الحساب)', 'Not allowed (Firestore rules or account permission)'], ['مفيش شريحة سعر للكمية دي.', 'No price tier for this quantity.'],
+    ['✔ الطلب اتبعت لتطبيق الفريق واتعمل فولدر للعميل. لما العميل يوافق اضغط "العميل أكد" تحت.', '✔ Order sent to the team app and a customer folder was created. When the customer agrees press "Customer confirmed" below.'],
+    ['العميل وافق على الطلب؟ هيتحول لأمر شغل ويروح للمدير.', 'Did the customer agree? It will become a work order and go to the manager.'], ['اتحفظت الصورة ✔', 'Image saved ✔'], ['بجهّز الصورة...', 'Preparing the image...'],
+    ['محتاج نت لحفظ الصورة', 'Internet is needed to save the image'], ['معلومة', 'Info'], ['العلب في الفرخ', 'Boxes per sheet'], ['مقاس العلبة', 'Box size']];
+  const RX = [[/^أقل كمية (\d+) علبة\.$/, 'Minimum quantity is $1 boxes.'], [/^([\d,.]+) جنيه للعلبة × ([\d,]+) علبة$/, '$1 EGP per box × $2 boxes'], [/^([\d,]+) جنيه$/, '$1 EGP'], [/^([\d,]+) علبة$/, '$1 boxes'], [/^([\d,]+) فرخ$/, '$1 sheets'],
+    [/^العلب في الفرخ: (\d+) \((\d+) × (\d+)\) على فرخ (.+) سم$/, 'Boxes per sheet: $1 ($2 × $3) on a $4 cm sheet'], [/^عرض العلبة المفرودة: ([\d.]+) سم · طول العلبة في العمود: ([\d.]+) سم$/, 'Unfolded width: $1 cm · column length: $2 cm'],
+    [/^السحبات: ([\d,]+)$/, 'Sheets: $1'], [/^كل مستطيل مرقم.*/, 'Each numbered rectangle is one unfolded box. Boxes next to each other interlock, so each extra box adds little.'], [/^خطأ (.*)$/, 'Error $1'], [/^(\d+) \((\d+) × (\d+)\) على فرخ (.+) سم$/, '$1 ($2 × $3) on a $4 cm sheet'], [/^([\d.]+) × ([\d.]+) × ([\d.]+) سم$/, '$1 × $2 × $3 cm']];
+  const FR = [[' (من غير صلاحية السعر)', ' (no price permission)']];
+  const DICT = new Map(PAIRS.map(p => [p[0], p[1]])), AR = /[\u0600-\u06FF]/, SKIP = {SCRIPT: 1, STYLE: 1, TEXTAREA: 1};
+  let LANG = 'ar'; try { LANG = localStorage.getItem('pixel_lang') || 'ar'; } catch (e) {}
+  const norm = t => t.replace(/\s+/g, ' ').trim().replace(/\s*\*$/, '');
+  function tx(orig, lang) {
+    const t = norm(orig); if (!t) return orig;
+    const lead = (orig.match(/^\s*/) || [''])[0], trail = (orig.match(/\s*$/) || [''])[0], W = x => lead + x + trail, star = /\*\s*$/.test(orig.trim()) ? ' *' : '';
+    if (t.includes(' · ')) {
+      const parts = t.split(' · '), a = parts.filter(p => AR.test(p)), e = parts.filter(p => !AR.test(p));
+      if (lang === 'ar' && a.length) return W(a.join(' · ') + (a.join('').includes('*') ? '' : star));
+      if (lang === 'en' && e.length) return W(e.join(' · ') + (e.join('').includes('*') ? '' : star));
+    }
+    if (lang === 'ar') return /^(Coated Bristol|Duplex|Kraft)/i.test(t) ? W(t.replace(/Coated Bristol/i, 'برستول كوشيه').replace(/Duplex/i, 'دوبلكس').replace(/Kraft/i, 'كرافت').replace(/\bg\b/, 'جرام')) : orig;
+    const d = DICT.get(t); if (d) return W(d + star);
+    for (const [r, v] of RX) if (r.test(t)) return W(t.replace(r, v));
+    let o = t, ch = false; for (const [a, b] of FR) if (o.includes(a)) { o = o.split(a).join(b); ch = true; } return ch ? W(o) : orig;
+  }
+  const recs = new Map();
+  function node(n, force) {
+    const p = n.parentNode; if (!p || SKIP[p.nodeName]) return;
+    let r = recs.get(n); if (!r || n.data !== r.shown) { r = {orig: n.data, shown: n.data}; recs.set(n, r); } else if (!force) return;
+    const s = tx(r.orig, LANG); if (s !== n.data) n.data = s; r.shown = s;
+    if (p.nodeName === 'OPTION') p.dataset.orig = r.orig.replace(/\s+/g, ' ').trim(); else if (p.nodeName === 'LABEL' && p.querySelector('input[type=checkbox]')) p.dataset.orig = r.orig.replace(/\s+/g, ' ').trim();
+  }
+  function attrs(force) {
+    document.querySelectorAll('[placeholder]').forEach(e => { if (!e.dataset.ph) e.dataset.ph = e.getAttribute('placeholder'); e.setAttribute('placeholder', tx(e.dataset.ph, LANG)); });
+  }
+  let busy = false;
+  function scan(force) {
+    busy = true; const w = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT, {acceptNode: n => { for (let p = n.parentNode; p; p = p.parentNode) if (p.id === 'prev' || p.id === 'printArea') return NodeFilter.FILTER_REJECT; return NodeFilter.FILTER_ACCEPT; }});
+    const list = []; while (w.nextNode()) list.push(w.currentNode); list.forEach(n => node(n, force)); attrs(force);
+    document.documentElement.lang = LANG; document.documentElement.dir = LANG === 'ar' ? 'rtl' : 'ltr';
+    const b = document.getElementById('langBtn'); if (b) b.textContent = LANG === 'ar' ? 'EN' : 'عربي';
+    if (obs) obs.takeRecords(); busy = false;
+  }
+  let pend = false, obs = null;
+  window.tr = s => LANG === 'ar' ? s : tx(s, 'en');
+  window.setLang = l => { LANG = l; try { localStorage.setItem('pixel_lang', l); } catch (e) {} scan(true); };
+  function start() {
+    scan(true); obs = new MutationObserver(() => { if (busy || pend) return; pend = true; requestAnimationFrame(() => { pend = false; scan(false); }); });
+    obs.observe(document.body, {childList: true, subtree: true, characterData: true});
+    const b = document.getElementById('langBtn'); if (b) b.onclick = () => setLang(LANG === 'ar' ? 'en' : 'ar');
+  }
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', start); else start();
+})();
 </script>
+<button id="langBtn" style="position:fixed;bottom:14px;left:14px;z-index:50;padding:9px 16px;border-radius:999px;border:1.5px solid var(--line);background:var(--card);color:var(--text);font-weight:700;cursor:pointer;box-shadow:0 4px 14px rgba(0,0,0,.18)">EN</button>
 </body>
 </html>
