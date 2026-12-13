@@ -38,7 +38,7 @@ input:focus,select:focus,textarea:focus{border-color:var(--red)!important;box-sh
 
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;800&display=swap" rel="stylesheet">
-<link rel="manifest" href="manifest.webmanifest"><meta name="theme-color" content="#e11d48"><link rel="apple-touch-icon" href="icon-192.png">
+
 <style>body,input,select,textarea,button{font-family:'Cairo','Inter',system-ui,sans-serif!important}</style>
 </head>
 <body>
@@ -377,7 +377,7 @@ startGate('price', init);
     ['محاولات كتير، استنى شوية', 'Too many attempts, wait a bit'], ['مش مسموح (قواعد Firestore أو صلاحية الحساب)', 'Not allowed (Firestore rules or account permission)'], ['مفيش شريحة سعر للكمية دي.', 'No price tier for this quantity.'],
     ['✔ الطلب اتبعت لتطبيق الفريق واتعمل فولدر للعميل. لما العميل يوافق اضغط "العميل أكد" تحت.', '✔ Order sent to the team app and a customer folder was created. When the customer agrees press "Customer confirmed" below.'],
     ['العميل وافق على الطلب؟ هيتحول لأمر شغل ويروح للمدير.', 'Did the customer agree? It will become a work order and go to the manager.'], ['اتحفظت الصورة ✔', 'Image saved ✔'], ['بجهّز الصورة...', 'Preparing the image...'],
-    ['محتاج نت لحفظ الصورة', 'Internet is needed to save the image'], ['معلومة', 'Info'], ['العلب في الفرخ', 'Boxes per sheet'], ['مقاس العلبة', 'Box size']];
+    ['محتاج نت لحفظ الصورة', 'Internet is needed to save the image'], ['معلومة', 'Info'], ['طلب جديد', 'New order'], ['مستني الاعتماد', 'Waiting for approval'], ['الشغل الشغّال', 'Work in progress'], ['الطلبات المستنية', 'Waiting orders'], ['مفيش طلبات هنا', 'No orders here'], ['مستني تأكيد العميل', 'Waiting for customer'], ['ما اتعتمدش', 'Not approved'], ['اتعتمد', 'Approved'], ['اتسلّم', 'Delivered'], ['مرفوض', 'Rejected'], ['التصميم', 'Design'], ['المونتاج', 'Montage'], ['الحسابات', 'Accounts'], ['التشطيب', 'Finishing'], ['المخازن', 'Warehouse'], ['التسليم', 'Delivery'], ['مستني', 'Waiting'], ['جديد', 'New'], ['شغّال', 'Working'], ['خلص', 'Done'], ['العلب في الفرخ', 'Boxes per sheet'], ['مقاس العلبة', 'Box size']];
   const RX = [[/^أقل كمية (\d+) علبة\.$/, 'Minimum quantity is $1 boxes.'], [/^([\d,.]+) جنيه للعلبة × ([\d,]+) علبة$/, '$1 EGP per box × $2 boxes'], [/^([\d,]+) جنيه$/, '$1 EGP'], [/^([\d,]+) علبة$/, '$1 boxes'], [/^([\d,]+) فرخ$/, '$1 sheets'],
     [/^العلب في الفرخ: (\d+) \((\d+) × (\d+)\) على فرخ (.+) سم$/, 'Boxes per sheet: $1 ($2 × $3) on a $4 cm sheet'], [/^عرض العلبة المفرودة: ([\d.]+) سم · طول العلبة في العمود: ([\d.]+) سم$/, 'Unfolded width: $1 cm · column length: $2 cm'],
     [/^السحبات: ([\d,]+)$/, 'Sheets: $1'], [/^كل مستطيل مرقم.*/, 'Each numbered rectangle is one unfolded box. Boxes next to each other interlock, so each extra box adds little.'], [/^خطأ (.*)$/, 'Error $1'], [/^(\d+) \((\d+) × (\d+)\) على فرخ (.+) سم$/, '$1 ($2 × $3) on a $4 cm sheet'], [/^([\d.]+) × ([\d.]+) × ([\d.]+) سم$/, '$1 × $2 × $3 cm']];
@@ -427,13 +427,8 @@ startGate('price', init);
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', start); else start();
 })();
 
-/* ===== install as an app (Android / Windows) ===== */
-if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
-let installEv = null;
-window.addEventListener('beforeinstallprompt', e => { e.preventDefault(); installEv = e; const b = document.getElementById('installBtn'); if (b) b.style.display = ''; });
-window.addEventListener('load', () => { const ib = document.getElementById('installBtn'); if (ib) ib.onclick = async () => { if (!installEv) return; installEv.prompt(); await installEv.userChoice; installEv = null; ib.style.display = 'none'; }; });
+if ('serviceWorker' in navigator) navigator.serviceWorker.getRegistrations().then(rs => rs.forEach(r => r.unregister())).catch(() => {});   // the old install-as-app helper is gone
 </script>
-<button id="installBtn" style="display:none;position:fixed;bottom:14px;right:14px;z-index:50;padding:9px 16px;border-radius:999px;border:0;background:linear-gradient(135deg,#f43f5e,#be123c);color:#fff;font-weight:700;cursor:pointer;box-shadow:0 4px 14px rgba(225,29,72,.35)">تثبيت التطبيق · Install</button>
 <button id="langBtn" style="position:fixed;bottom:14px;left:14px;z-index:50;padding:9px 16px;border-radius:999px;border:1.5px solid var(--line);background:var(--card);color:var(--text);font-weight:700;cursor:pointer;box-shadow:0 4px 14px rgba(0,0,0,.18)">EN</button>
 </body>
 </html>

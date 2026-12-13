@@ -87,8 +87,14 @@ input:focus,select:focus,textarea:focus{border-color:var(--red)!important;box-sh
 <style>header{direction:ltr}</style>
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;800&display=swap" rel="stylesheet">
-<link rel="manifest" href="manifest.webmanifest"><meta name="theme-color" content="#e11d48"><link rel="apple-touch-icon" href="icon-192.png">
+
 <style>body,input,select,textarea,button{font-family:'Cairo','Inter',system-ui,sans-serif!important}</style>
+<style>
+.tabs{display:flex;gap:8px;margin:8px 0 14px}.tabs button{flex:1;padding:11px;border-radius:12px;border:1.5px solid var(--line);background:var(--card);color:var(--text);font-weight:700;cursor:pointer;font-family:inherit}
+.tabs button.on{background:linear-gradient(135deg,#f43f5e,#be123c);color:#fff;border-color:transparent}
+.state{font-weight:800;margin-top:4px}.s-quote{color:#8e8e99}.s-pending{color:#e11d48}.s-active,.s-approved{color:#1f7ae0}.s-done{color:#16a34a}.s-rejected{color:#6b7280}
+.chips{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}.chip{padding:4px 10px;border-radius:999px;background:var(--field);font-size:13px}.chip.st-done{background:#d7f5e0;color:#0d6b2e}.chip.st-doing{background:#dbe9ff;color:#134a9a}
+</style>
 </head>
 <body>
 <header>
@@ -108,6 +114,8 @@ input:focus,select:focus,textarea:focus{border-color:var(--red)!important;box-sh
 </div>
 <main id="app" class="hide">
 <div id="who" class="lbl" style="margin:8px 0"></div>
+<div class="tabs" id="tabs"><button data-v="New" class="on">طلب جديد</button><button data-v="Wait">مستني الاعتماد</button><button data-v="Work">الشغل الشغّال</button></div>
+<div id="viewNew">
 <h1>Pricing</h1>
 <div class="card" id="custCard">
   <h2>Customer · بيانات العميل</h2>
@@ -179,7 +187,9 @@ input:focus,select:focus,textarea:focus{border-color:var(--red)!important;box-sh
 </div>
 
 <div id="layNote" style="display:none"></div><div id="svg" style="display:none"></div>
-
+</div>
+<div id="viewWait" class="hide"><h1>الطلبات المستنية</h1><div id="waitList"></div></div>
+<div id="viewWork" class="hide"><h1>الشغل الشغّال</h1><div id="workList"></div></div>
 </main>
 
 <script>
@@ -398,16 +408,16 @@ function specFromForm() {
 const hash53 = str => { let h1 = 0xdeadbeef, h2 = 0x41c6ce57; for (let i = 0; i < str.length; i++) { const c = str.charCodeAt(i); h1 = Math.imul(h1 ^ c, 2654435761); h2 = Math.imul(h2 ^ c, 1597334677); }
   h1 = Math.imul(h1 ^ (h1 >>> 16), 2246822507) ^ Math.imul(h2 ^ (h2 >>> 13), 3266489909); h2 = Math.imul(h2 ^ (h2 >>> 16), 2246822507) ^ Math.imul(h1 ^ (h1 >>> 13), 3266489909);
   return (4294967296 * (2097151 & h2) + (h1 >>> 0)).toString(36); };
-const custId = name => 'w_' + hash53(name.trim().toLowerCase().replace(/\s+/g, ' '));
+const custId = name => 'w_' + (S ? S.uid.slice(0, 8) : '') + '_' + hash53(name.trim().toLowerCase().replace(/\s+/g, ' '));
 async function ensureCustomer(c) {
   const id = custId(c.name);
-  try { await setFields('customers/' + id, {name: c.name, address: c.address, contact: c.contact, phone: c.phone, payment: c.payment, notes: '', source: 'website', createdBy: 'موقع المبيعات', createdAt: nowIso(), deleted: false}); }
+  try { await setFields('customers/' + id, {name: c.name, address: c.address, contact: c.contact, phone: c.phone, payment: c.payment, notes: '', source: 'website', createdBy: 'موقع المبيعات', ownerUid: S.uid, createdAt: nowIso(), deleted: false}); }
   catch (e) { /* the folder already exists: fine */ }
   return id;
 }
 async function createOrder(o) {
   const id = stamp(), c = o.c;
-  await setFields('orders/' + id, {customerId: o.cid, customerName: c.name, customerPhone: c.phone, customerAddress: c.address, customerContact: c.contact, customerPay: c.payment,
+  await setFields('orders/' + id, {ownerUid: S.uid, customerId: o.cid, customerName: c.name, customerPhone: c.phone, customerAddress: c.address, customerContact: c.contact, customerPay: c.payment,
     title: o.title, notes: o.notes, spec: JSON.stringify(o.spec), quote: JSON.stringify(o.quote),
     unit: o.quote.unit, total: o.quote.price, qty: o.quote.qty, status: 'quote', accountsApproved: false, createdBy: 'موقع المبيعات', source: 'website', createdAt: nowIso(), deleted: false});
   return id;
@@ -431,7 +441,7 @@ async function confirmOrder(id, btn) {
 }
 async function createTasks(oid, title, cname) {          // the design / montage / accounts departments see the order right away
   for (const d of ['design', 'montage', 'accounts']) {
-    try { await setFields('tasks/' + oid + '_' + d, {orderId: oid, dept: d, orderTitle: title, customerName: cname, status: 'todo', note: '', updatedBy: '', updatedAt: nowIso(), deleted: false}); } catch (e) {}
+    try { await setFields('tasks/' + oid + '_' + d, {ownerUid: S.uid, orderId: oid, dept: d, orderTitle: title, customerName: cname, status: 'todo', note: '', updatedBy: '', updatedAt: nowIso(), deleted: false}); } catch (e) {}
   }
 }
 async function sendOrder() {
@@ -562,6 +572,41 @@ $('cPhone').addEventListener('input', refreshSend);
 $('sendBtn').onclick = sendOrder;
 renderMy();
 startGate('any', init);
+
+/* ===== my orders: waiting for approval / in work ===== */
+const DEPT_N = {design: 'التصميم', montage: 'المونتاج', accounts: 'الحسابات', printing: 'الطباعة', finishing: 'التشطيب', warehouse: 'المخازن', delivery: 'التسليم'};
+const ST_N = {waiting: 'مستني', todo: 'جديد', doing: 'شغّال', done: 'خلص'};
+const ORD_N = {quote: 'مستني تأكيد العميل', pending: 'ما اتعتمدش', rejected: 'مرفوض', active: 'اتعتمد', approved: 'اتعتمد', done: 'اتسلّم'};
+const decDoc = d => { const o = {}; for (const k in (d.fields || {})) o[k] = decV(d.fields[k]); o._id = d.name.split('/').pop(); return o; };
+async function qEq(col, filters) {
+  const flt = filters.map(([f, v]) => ({fieldFilter: {field: {fieldPath: f}, op: 'EQUAL', value: {stringValue: v}}}));
+  const where = flt.length === 1 ? flt[0] : {compositeFilter: {op: 'AND', filters: flt}};
+  const r = await fsCall('POST', FS + ':runQuery', {structuredQuery: {from: [{collectionId: col}], where}});
+  if (!r.ok) throw new Error(await fsErr(r));
+  return (await r.json()).filter(x => x.document).map(x => decDoc(x.document));
+}
+function showView(v) {
+  ['New', 'Wait', 'Work'].forEach(n => $('view' + n).classList.toggle('hide', n !== v));
+  document.querySelectorAll('#tabs button').forEach(b => b.classList.toggle('on', b.dataset.v === v));
+  if (v !== 'New') loadMine(v);
+}
+async function loadMine(v) {
+  const box = $(v === 'Wait' ? 'waitList' : 'workList'); box.innerHTML = '<div class="lbl">...</div>';
+  try {
+    const all = (await qEq('orders', [['ownerUid', S.uid]])).filter(o => o.deleted !== true).sort((a, b) => String(b.createdAt).localeCompare(String(a.createdAt)));
+    const list = v === 'Wait' ? all.filter(o => ['quote', 'pending', 'rejected'].includes(o.status)) : all.filter(o => ['active', 'approved', 'done'].includes(o.status));
+    if (!list.length) { box.innerHTML = '<div class="lbl">مفيش طلبات هنا</div>'; return; }
+    let html = '';
+    for (const o of list) {
+      let chips = '';
+      if (v === 'Work') { try { chips = (await qEq('tasks', [['orderId', o._id]])).filter(x => x.deleted !== true).map(x => `<span class="chip st-${esc(x.status)}"><span>${esc(DEPT_N[x.dept] || x.dept)}</span>: <span>${esc(ST_N[x.status] || x.status)}</span></span>`).join(' '); } catch (e) {} }
+      const when = String(o.approvedAt || o.createdAt || '').slice(0, 10);
+      html += `<div class="card"><b>${o.workNo ? '#' + String(Math.round(o.workNo)).padStart(5, '0') + ' • ' : ''}${esc(o.customerName)}</b><div class="lbl">${esc(o.title)} • ${esc(when)}</div><div class="state s-${esc(o.status)}">${esc(ORD_N[o.status] || o.status)}</div>${o.status === 'rejected' && o.rejectNote ? `<div class="lbl">${esc(o.rejectNote)}</div>` : ''}${chips ? `<div class="chips">${chips}</div>` : ''}</div>`;
+    }
+    box.innerHTML = html;
+  } catch (e) { box.innerHTML = `<div class="err">${esc(e.message)}</div>`; }
+}
+document.querySelectorAll('#tabs button').forEach(b => b.onclick = () => showView(b.dataset.v));
 /* ===== language switch: everything Arabic or everything English ===== */
 (function () {
   const PAIRS = [
@@ -586,7 +631,7 @@ startGate('any', init);
     ['محاولات كتير، استنى شوية', 'Too many attempts, wait a bit'], ['مش مسموح (قواعد Firestore أو صلاحية الحساب)', 'Not allowed (Firestore rules or account permission)'], ['مفيش شريحة سعر للكمية دي.', 'No price tier for this quantity.'],
     ['✔ الطلب اتبعت لتطبيق الفريق واتعمل فولدر للعميل. لما العميل يوافق اضغط "العميل أكد" تحت.', '✔ Order sent to the team app and a customer folder was created. When the customer agrees press "Customer confirmed" below.'],
     ['العميل وافق على الطلب؟ هيتحول لأمر شغل ويروح للمدير.', 'Did the customer agree? It will become a work order and go to the manager.'], ['اتحفظت الصورة ✔', 'Image saved ✔'], ['بجهّز الصورة...', 'Preparing the image...'],
-    ['محتاج نت لحفظ الصورة', 'Internet is needed to save the image'], ['معلومة', 'Info'], ['العلب في الفرخ', 'Boxes per sheet'], ['مقاس العلبة', 'Box size']];
+    ['محتاج نت لحفظ الصورة', 'Internet is needed to save the image'], ['معلومة', 'Info'], ['طلب جديد', 'New order'], ['مستني الاعتماد', 'Waiting for approval'], ['الشغل الشغّال', 'Work in progress'], ['الطلبات المستنية', 'Waiting orders'], ['مفيش طلبات هنا', 'No orders here'], ['مستني تأكيد العميل', 'Waiting for customer'], ['ما اتعتمدش', 'Not approved'], ['اتعتمد', 'Approved'], ['اتسلّم', 'Delivered'], ['مرفوض', 'Rejected'], ['التصميم', 'Design'], ['المونتاج', 'Montage'], ['الحسابات', 'Accounts'], ['التشطيب', 'Finishing'], ['المخازن', 'Warehouse'], ['التسليم', 'Delivery'], ['مستني', 'Waiting'], ['جديد', 'New'], ['شغّال', 'Working'], ['خلص', 'Done'], ['العلب في الفرخ', 'Boxes per sheet'], ['مقاس العلبة', 'Box size']];
   const RX = [[/^أقل كمية (\d+) علبة\.$/, 'Minimum quantity is $1 boxes.'], [/^([\d,.]+) جنيه للعلبة × ([\d,]+) علبة$/, '$1 EGP per box × $2 boxes'], [/^([\d,]+) جنيه$/, '$1 EGP'], [/^([\d,]+) علبة$/, '$1 boxes'], [/^([\d,]+) فرخ$/, '$1 sheets'],
     [/^العلب في الفرخ: (\d+) \((\d+) × (\d+)\) على فرخ (.+) سم$/, 'Boxes per sheet: $1 ($2 × $3) on a $4 cm sheet'], [/^عرض العلبة المفرودة: ([\d.]+) سم · طول العلبة في العمود: ([\d.]+) سم$/, 'Unfolded width: $1 cm · column length: $2 cm'],
     [/^السحبات: ([\d,]+)$/, 'Sheets: $1'], [/^كل مستطيل مرقم.*/, 'Each numbered rectangle is one unfolded box. Boxes next to each other interlock, so each extra box adds little.'], [/^خطأ (.*)$/, 'Error $1'], [/^(\d+) \((\d+) × (\d+)\) على فرخ (.+) سم$/, '$1 ($2 × $3) on a $4 cm sheet'], [/^([\d.]+) × ([\d.]+) × ([\d.]+) سم$/, '$1 × $2 × $3 cm']];
@@ -636,13 +681,8 @@ startGate('any', init);
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', start); else start();
 })();
 
-/* ===== install as an app (Android / Windows) ===== */
-if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
-let installEv = null;
-window.addEventListener('beforeinstallprompt', e => { e.preventDefault(); installEv = e; const b = document.getElementById('installBtn'); if (b) b.style.display = ''; });
-window.addEventListener('load', () => { const ib = document.getElementById('installBtn'); if (ib) ib.onclick = async () => { if (!installEv) return; installEv.prompt(); await installEv.userChoice; installEv = null; ib.style.display = 'none'; }; });
+if ('serviceWorker' in navigator) navigator.serviceWorker.getRegistrations().then(rs => rs.forEach(r => r.unregister())).catch(() => {});   // the old install-as-app helper is gone
 </script>
-<button id="installBtn" style="display:none;position:fixed;bottom:14px;right:14px;z-index:50;padding:9px 16px;border-radius:999px;border:0;background:linear-gradient(135deg,#f43f5e,#be123c);color:#fff;font-weight:700;cursor:pointer;box-shadow:0 4px 14px rgba(225,29,72,.35)">تثبيت التطبيق · Install</button>
 <button id="langBtn" style="position:fixed;bottom:14px;left:14px;z-index:50;padding:9px 16px;border-radius:999px;border:1.5px solid var(--line);background:var(--card);color:var(--text);font-weight:700;cursor:pointer;box-shadow:0 4px 14px rgba(0,0,0,.18)">EN</button>
 </body>
 </html>
