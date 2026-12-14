@@ -115,7 +115,7 @@ input:focus,select:focus,textarea:focus{border-color:var(--red)!important;box-sh
 </div>
 <main id="app" class="hide">
 <div id="who" class="lbl" style="margin:8px 0"></div>
-<div class="tabs" id="tabs"><button data-v="New" class="on">طلب جديد</button><button data-v="Wait">مستني الاعتماد</button><button data-v="Work">الشغل الشغّال</button></div>
+<div class="tabs" id="tabs"><button data-v="New" class="on">طلب جديد</button><button data-v="Wait">في انتظار الاعتماد</button><button data-v="Work">تم الاعتماد</button></div>
 <div id="viewNew">
 <h1>Pricing</h1>
 <div class="card" id="custCard">
@@ -189,8 +189,8 @@ input:focus,select:focus,textarea:focus{border-color:var(--red)!important;box-sh
 
 <div id="layNote" style="display:none"></div><div id="svg" style="display:none"></div>
 </div>
-<div id="viewWait" class="hide"><h1>الطلبات المستنية</h1><div id="waitList"></div></div>
-<div id="viewWork" class="hide"><h1>الشغل الشغّال</h1><div id="workList"></div></div>
+<div id="viewWait" class="hide"><h1>في انتظار الاعتماد</h1><div id="waitList"></div></div>
+<div id="viewWork" class="hide"><h1>تم الاعتماد</h1><div id="workList"></div></div>
 </main>
 
 <script>
@@ -577,7 +577,7 @@ startGate('any', init);
 /* ===== my orders: waiting for approval / in work ===== */
 const DEPT_N = {design: 'التصميم', montage: 'المونتاج', accounts: 'الحسابات', printing: 'الطباعة', finishing: 'التشطيب', warehouse: 'المخازن', delivery: 'التسليم'};
 const ST_N = {waiting: 'مستني', todo: 'جديد', doing: 'شغّال', done: 'خلص'};
-const ORD_N = {quote: 'مستني تأكيد العميل', pending: 'ما اتعتمدش', rejected: 'مرفوض', active: 'اتعتمد', approved: 'اتعتمد', done: 'اتسلّم'};
+const ORD_N = {quote: 'مستني تأكيد العميل', pending: 'في انتظار الاعتماد', rejected: 'مرفوض', active: 'تم الاعتماد', approved: 'تم الاعتماد', done: 'اتسلّم'};
 const decDoc = d => { const o = {}; for (const k in (d.fields || {})) o[k] = decV(d.fields[k]); o._id = d.name.split('/').pop(); return o; };
 async function qEq(col, filters) {
   const flt = filters.map(([f, v]) => ({fieldFilter: {field: {fieldPath: f}, op: 'EQUAL', value: {stringValue: v}}}));
@@ -632,7 +632,7 @@ document.querySelectorAll('#tabs button').forEach(b => b.onclick = () => showVie
     ['محاولات كتير، استنى شوية', 'Too many attempts, wait a bit'], ['مش مسموح (قواعد Firestore أو صلاحية الحساب)', 'Not allowed (Firestore rules or account permission)'], ['مفيش شريحة سعر للكمية دي.', 'No price tier for this quantity.'],
     ['✔ الطلب اتبعت لتطبيق الفريق واتعمل فولدر للعميل. لما العميل يوافق اضغط "العميل أكد" تحت.', '✔ Order sent to the team app and a customer folder was created. When the customer agrees press "Customer confirmed" below.'],
     ['العميل وافق على الطلب؟ هيتحول لأمر شغل ويروح للمدير.', 'Did the customer agree? It will become a work order and go to the manager.'], ['اتحفظت الصورة ✔', 'Image saved ✔'], ['بجهّز الصورة...', 'Preparing the image...'],
-    ['محتاج نت لحفظ الصورة', 'Internet is needed to save the image'], ['معلومة', 'Info'], ['طلب جديد', 'New order'], ['مستني الاعتماد', 'Waiting for approval'], ['الشغل الشغّال', 'Work in progress'], ['الطلبات المستنية', 'Waiting orders'], ['مفيش طلبات هنا', 'No orders here'], ['مستني تأكيد العميل', 'Waiting for customer'], ['ما اتعتمدش', 'Not approved'], ['اتعتمد', 'Approved'], ['اتسلّم', 'Delivered'], ['مرفوض', 'Rejected'], ['التصميم', 'Design'], ['المونتاج', 'Montage'], ['الحسابات', 'Accounts'], ['التشطيب', 'Finishing'], ['المخازن', 'Warehouse'], ['التسليم', 'Delivery'], ['مستني', 'Waiting'], ['جديد', 'New'], ['شغّال', 'Working'], ['خلص', 'Done'], ['العلب في الفرخ', 'Boxes per sheet'], ['مقاس العلبة', 'Box size']];
+    ['محتاج نت لحفظ الصورة', 'Internet is needed to save the image'], ['معلومة', 'Info'], ['طلب جديد', 'New order'], ['في انتظار الاعتماد', 'Waiting for approval'], ['تم الاعتماد', 'Approved'], ['مستني الاعتماد', 'Waiting for approval'], ['الشغل الشغّال', 'Work in progress'], ['الطلبات المستنية', 'Waiting orders'], ['مفيش طلبات هنا', 'No orders here'], ['مستني تأكيد العميل', 'Waiting for customer'], ['ما اتعتمدش', 'Not approved'], ['اتعتمد', 'Approved'], ['اتسلّم', 'Delivered'], ['مرفوض', 'Rejected'], ['التصميم', 'Design'], ['المونتاج', 'Montage'], ['الحسابات', 'Accounts'], ['التشطيب', 'Finishing'], ['المخازن', 'Warehouse'], ['التسليم', 'Delivery'], ['مستني', 'Waiting'], ['جديد', 'New'], ['شغّال', 'Working'], ['خلص', 'Done'], ['العلب في الفرخ', 'Boxes per sheet'], ['مقاس العلبة', 'Box size']];
   const RX = [[/^أقل كمية (\d+) علبة\.$/, 'Minimum quantity is $1 boxes.'], [/^([\d,.]+) جنيه للعلبة × ([\d,]+) علبة$/, '$1 EGP per box × $2 boxes'], [/^([\d,]+) جنيه$/, '$1 EGP'], [/^([\d,]+) علبة$/, '$1 boxes'], [/^([\d,]+) فرخ$/, '$1 sheets'],
     [/^العلب في الفرخ: (\d+) \((\d+) × (\d+)\) على فرخ (.+) سم$/, 'Boxes per sheet: $1 ($2 × $3) on a $4 cm sheet'], [/^عرض العلبة المفرودة: ([\d.]+) سم · طول العلبة في العمود: ([\d.]+) سم$/, 'Unfolded width: $1 cm · column length: $2 cm'],
     [/^السحبات: ([\d,]+)$/, 'Sheets: $1'], [/^كل مستطيل مرقم.*/, 'Each numbered rectangle is one unfolded box. Boxes next to each other interlock, so each extra box adds little.'], [/^خطأ (.*)$/, 'Error $1'], [/^(\d+) \((\d+) × (\d+)\) على فرخ (.+) سم$/, '$1 ($2 × $3) on a $4 cm sheet'], [/^([\d.]+) × ([\d.]+) × ([\d.]+) سم$/, '$1 × $2 × $3 cm']];
