@@ -17,7 +17,10 @@ nav a.on{border-color:var(--red);color:var(--red)}
 .btn{background:var(--red);color:#fff;border:0;border-radius:8px;padding:12px 20px;font-weight:700;font-size:14px;cursor:pointer;display:inline-block}
 main{max-width:1100px;margin:10px auto 60px;padding:0 5vw}
 h1{font-size:26px;margin:10px 0 22px}
-.grid{display:grid;grid-template-columns:1.1fr 1fr;grid-template-areas:"pv fm" "pv pr";gap:0 24px;align-items:start}
+.grid{display:grid;grid-template-columns:1.1fr 1fr;grid-template-areas:"pv fm" "pv pr" "cv cv";gap:0 24px;align-items:start}
+.cartrow{display:flex;gap:10px;align-items:center;justify-content:space-between;border-top:1px solid var(--line);padding:10px 0}
+.cartrow .nm{font-weight:700;font-size:14px}
+.cartrow input{width:120px}
 .card{background:var(--card);border-radius:14px;padding:22px;margin-bottom:24px}
 .card h2{margin:0 0 14px;font-size:20px}
 label{display:block;font-size:12px;color:var(--muted);margin:14px 0 6px}
@@ -170,6 +173,15 @@ input:focus,select:focus,textarea:focus{border-color:var(--red)!important;box-sh
         <div class="price" id="total">—</div>
     <div id="unit" style="font-size:15px"></div>
     <div id="res" style="display:none"></div>
+    <p><button class="btn" id="addCart">أضف للسلة · Add to cart</button></p>
+  </div>
+  <div class="card" style="grid-area:cv;display:none" id="cartCard">
+    <h2>سلة المشتريات · Cart</h2>
+    <div class="lbl">كل صنف بيتعمل له سعره لوحده، والعميل يطلبهم كلهم في طلب واحد (وعرض سعر واحد وأمر شغل واحد).</div>
+    <div id="cartList"></div>
+    <div id="cartMsg" class="lbl"></div>
+    <div id="cartTotal" style="font-weight:800;margin-top:10px"></div>
+    <p><button class="btn ghost" id="clearCart">تفريغ السلة · Empty cart</button></p>
   </div>
 </div>
 
@@ -287,6 +299,7 @@ async function loadProfile() {
   let staff = null; try { staff = await getDoc('staff/' + S.uid); } catch (e) {}
   S.admin = String(S.email).toLowerCase() === ADMIN_EMAIL;
   S.role = S.admin ? 'admin' : (staff && staff.active !== false && !staff.deleted ? String(staff.role || '') : '');
+  S.name = staff && staff.name ? String(staff.name) : (S.admin ? 'المدير' : '');   // the name of the employee who sends the request
   let perms = {}; try { const d = await getDoc('config/permissions'); if (d && d.json) perms = JSON.parse(d.json); } catch (e) {}
   const p = perms[S.role];
   const wp = staff && staff.webPrice ? String(staff.webPrice) : 'dept';   // set per employee by the manager: yes / no / by department
@@ -397,7 +410,7 @@ async function init() {
   } catch (e) { $('initErr').textContent = e.message; }
 }
 function refreshSend() {
-  $('sendBtn').disabled = !(LAST && $('cName').value.trim() && $('cPhone').value.trim());
+  $('sendBtn').disabled = !(CART.length && $('cName').value.trim() && $('cPhone').value.trim());
 }
 function specFromForm() {
   const sel = id => { const o = $(id).options[$(id).selectedIndex]; return o ? (o.dataset.orig || o.text) : ''; };
@@ -406,21 +419,66 @@ function specFromForm() {
     svc: checked.map(i => i.value).join(','), tr: $('tr') && $('tr').checked ? 1 : 0,
     labels: {paper: sel('paper'), colors: sel('colors'), coat: sel('coat'), svc: checked.map(i => (i.parentElement.dataset.orig || i.parentElement.textContent).trim()), delivery: $('tr') && $('tr').checked}};
 }
+/* ===== the shopping cart: several products in one request (one quote, one work order) ===== */
+let CART = [];
+const cartTitle = sp => `علبة مقاس (${fx(sp.l)}×${fx(sp.w)}×${fx(sp.h)}) سم`;
+function cartTotals() {
+  let qty = 0, price = 0;
+  for (const it of CART) { qty += it.quote.qty; price += it.quote.price; }
+  return {qty: qty, price: price, unit: qty ? price / qty : 0};
+}
+function cartItems() {
+  return CART.map((it, i) => ({i: i, title: it.title, spec: it.spec, quote: it.quote, qty: it.quote.qty, unit: it.quote.unit, total: it.quote.price}));
+}
+function addToCart() {
+  const r = LAST;
+  if (!r) { $('cartMsg').textContent = 'كمّل بيانات الصنف الأول'; return; }
+  const spec = specFromForm();
+  CART.push({title: cartTitle(spec), spec: spec, quote: {qty: r.qty, unit: r.unit, price: r.price, ups: r.ups, layout: r.layout}});
+  $('cartMsg').textContent = '';
+  renderCart();
+}
+function recalcItem(i, qty) {
+  const it = CART[i]; if (!it) return;
+  qty = Math.max(1, Math.floor(+qty || 0));
+  const spec = Object.assign({}, it.spec, {qty: qty});
+  const r = calcPublic(spec);
+  if (r && !r.error) { it.spec = spec; it.quote = {qty: r.qty, unit: r.unit, price: r.price, ups: r.ups, layout: r.layout}; }
+  else it.spec.qty = qty;
+  renderCart();
+}
+function renderCart() {
+  const card = $('cartCard'); if (!card) return;
+  card.style.display = CART.length ? '' : 'none';
+  const t = cartTotals();
+  $('cartList').innerHTML = CART.map((it, i) => `<div class="cartrow">
+     <div><div class="nm">${esc(it.title)}</div><div class="lbl">${CAN_PRICE ? fmt(it.quote.unit, 2) + ' جنيه للعلبة · ' + fmt(it.quote.price) + ' جنيه' : fmt(it.quote.qty) + ' علبة'}</div></div>
+     <div style="display:flex;gap:8px;align-items:center"><input type="number" step="100" min="1" value="${it.quote.qty}" data-q="${i}">
+     <button class="btn ghost" data-del="${i}" style="padding:6px 12px;font-size:13px">حذف</button></div></div>`).join('');
+  $('cartTotal').textContent = CART.length ? (CAN_PRICE ? 'الإجمالي: ' + fmt(t.price) + ' جنيه · ' + fmt(t.qty) + ' علبة' : fmt(t.qty) + ' علبة') : '';
+  $('cartList').querySelectorAll('button[data-del]').forEach(b => b.onclick = () => { CART.splice(+b.dataset.del, 1); renderCart(); });
+  $('cartList').querySelectorAll('input[data-q]').forEach(inp => inp.onchange = () => recalcItem(+inp.dataset.q, inp.value));
+  refreshSend();
+}
 const hash53 = str => { let h1 = 0xdeadbeef, h2 = 0x41c6ce57; for (let i = 0; i < str.length; i++) { const c = str.charCodeAt(i); h1 = Math.imul(h1 ^ c, 2654435761); h2 = Math.imul(h2 ^ c, 1597334677); }
   h1 = Math.imul(h1 ^ (h1 >>> 16), 2246822507) ^ Math.imul(h2 ^ (h2 >>> 13), 3266489909); h2 = Math.imul(h2 ^ (h2 >>> 16), 2246822507) ^ Math.imul(h1 ^ (h1 >>> 13), 3266489909);
   return (4294967296 * (2097151 & h2) + (h1 >>> 0)).toString(36); };
 const custId = name => 'w_' + (S ? S.uid.slice(0, 8) : '') + '_' + hash53(name.trim().toLowerCase().replace(/\s+/g, ' '));
 async function ensureCustomer(c) {
   const id = custId(c.name);
-  try { await setFields('customers/' + id, {name: c.name, address: c.address, contact: c.contact, phone: c.phone, payment: c.payment, notes: '', source: 'website', createdBy: 'موقع المبيعات', ownerUid: S.uid, createdAt: nowIso(), deleted: false}); }
+  try { await setFields('customers/' + id, {name: c.name, address: c.address, contact: c.contact, phone: c.phone, payment: c.payment, notes: '', source: 'website', createdBy: S.name || 'موقع المبيعات', createdByEmail: S.email || '', createdByUid: S.uid || '', createdByDept: S.role || '', ownerUid: S.uid, createdAt: nowIso(), deleted: false}); }
   catch (e) { /* the folder already exists: fine */ }
   return id;
 }
 async function createOrder(o) {
-  const id = stamp(), c = o.c;
+  const id = stamp(), c = o.c, items = o.items || [];
+  const t = cartTotals();
+  const first = items[0] || {spec: o.spec, quote: o.quote};
   await setFields('orders/' + id, {ownerUid: S.uid, customerId: o.cid, customerName: c.name, customerPhone: c.phone, customerAddress: c.address, customerContact: c.contact, customerPay: c.payment,
-    title: o.title, notes: o.notes, spec: JSON.stringify(o.spec), quote: JSON.stringify(o.quote),
-    unit: o.quote.unit, total: o.quote.price, qty: o.quote.qty, status: 'quote', accountsApproved: false, createdBy: 'موقع المبيعات', source: 'website', createdAt: nowIso(), deleted: false});
+    title: o.title, notes: o.notes, spec: JSON.stringify(first.spec), quote: JSON.stringify(first.quote),
+    items: JSON.stringify(items), itemCount: items.length,
+    unit: Math.round(t.unit * 100) / 100, total: t.price, qty: t.qty, status: 'quote', accountsApproved: false,
+    createdBy: S.name || 'موقع المبيعات', createdByEmail: S.email || '', createdByUid: S.uid || '', createdByDept: S.role || '', source: 'website', createdAt: nowIso(), deleted: false});
   return id;
 }
 /* orders this browser sent, waiting for the customer's confirmation */
@@ -449,15 +507,17 @@ async function sendOrder() {
   const msg = t => { $('sendMsg').className = 'lbl'; $('sendMsg').textContent = t; };
   $('sendBtn').disabled = true;
   try {
-    const r = LAST; if (!r) throw new Error('كمّل بيانات الطلب الأول');
+    if (!CART.length) throw new Error('ضيف صنف واحد على الأقل في السلة');
+    const r = cartTotals();
     const c = {name: $('cName').value.trim(), phone: $('cPhone').value.trim(), contact: $('cContact').value.trim(), address: $('cAddr').value.trim(), payment: $('cPay').value.trim()};
     if (!c.name || !c.phone) throw new Error('اكتب اسم الشركة ورقم التليفون');
-    const title = $('oTitle').value.trim() || `${c.name} - ${fmt(r.qty)} علبة`, notes = $('oNotes').value.trim(), spec = specFromForm();
+    const title = $('oTitle').value.trim() || (CART.length > 1 ? `${c.name} - ${CART.length} أصناف` : `${c.name} - ${fmt(r.qty)} علبة`), notes = $('oNotes').value.trim();
     msg('بعمل فولدر العميل وبسجل الطلب...');
     const cid = await ensureCustomer(c);
-    const oid = await createOrder({c, cid, title, notes, spec, quote: r});
+    const oid = await createOrder({c, cid, title, notes, items: cartItems(), spec: CART[0].spec, quote: CART[0].quote});
     await createTasks(oid, title, c.name);
     const l = MY(); l.unshift({id: oid, title, cname: c.name, total: r.price, done: false}); saveMY(l);
+    CART = []; renderCart();
     $('oNotes').value = ''; $('oTitle').value = '';
     $('sendMsg').className = 'lbl ok'; $('sendMsg').textContent = '✔ الطلب اتبعت لتطبيق الفريق واتعمل فولدر للعميل. لما العميل يوافق اضغط "العميل أكد" تحت.';
     setTimeout(refreshSend, 4000); return;
@@ -571,6 +631,8 @@ if ($('tr')) $('tr').addEventListener('input', later);
 $('cName').addEventListener('input', refreshSend);
 $('cPhone').addEventListener('input', refreshSend);
 $('sendBtn').onclick = sendOrder;
+$('addCart').onclick = addToCart;
+$('clearCart').onclick = () => { CART = []; renderCart(); };
 renderMy();
 startGate('any', init);
 
@@ -600,7 +662,7 @@ async function loadMine(v) {
     let html = '';
     for (const o of list) {
       let chips = '';
-      if (v === 'Work') { try { chips = (await qEq('tasks', [['orderId', o._id]])).filter(x => x.deleted !== true).map(x => `<span class="chip st-${esc(x.status)}"><span>${esc(DEPT_N[x.dept] || x.dept)}</span>: <span>${esc(ST_N[x.status] || x.status)}</span></span>`).join(' '); } catch (e) {} }
+      if (v === 'Work') { try { chips = (await qEq('tasks', [['orderId', o._id]])).filter(x => x.deleted !== true).map(x => `<span class="chip st-${esc(x.status)}"><span>${esc(DEPT_N[x.dept] || x.dept)}</span>: <span>${esc(ST_N[x.status] || x.status)}</span>${x.updatedBy ? ' · ' + esc(x.updatedBy) : ''}</span>`).join(' '); } catch (e) {} }
       const when = String(o.approvedAt || o.createdAt || '').slice(0, 10);
       html += `<div class="card"><b>${o.workNo ? '#' + String(Math.round(o.workNo)).padStart(5, '0') + ' • ' : ''}${esc(o.customerName)}</b><div class="lbl">${esc(o.title)} • ${esc(when)}</div><div class="state s-${esc(o.status)}">${esc(ORD_N[o.status] || o.status)}</div>${o.status === 'rejected' && o.rejectNote ? `<div class="lbl">${esc(o.rejectNote)}</div>` : ''}${chips ? `<div class="chips">${chips}</div>` : ''}</div>`;
     }
@@ -632,10 +694,13 @@ document.querySelectorAll('#tabs button').forEach(b => b.onclick = () => showVie
     ['محاولات كتير، استنى شوية', 'Too many attempts, wait a bit'], ['مش مسموح (قواعد Firestore أو صلاحية الحساب)', 'Not allowed (Firestore rules or account permission)'], ['مفيش شريحة سعر للكمية دي.', 'No price tier for this quantity.'],
     ['✔ الطلب اتبعت لتطبيق الفريق واتعمل فولدر للعميل. لما العميل يوافق اضغط "العميل أكد" تحت.', '✔ Order sent to the team app and a customer folder was created. When the customer agrees press "Customer confirmed" below.'],
     ['العميل وافق على الطلب؟ هيتحول لأمر شغل ويروح للمدير.', 'Did the customer agree? It will become a work order and go to the manager.'], ['اتحفظت الصورة ✔', 'Image saved ✔'], ['بجهّز الصورة...', 'Preparing the image...'],
-    ['محتاج نت لحفظ الصورة', 'Internet is needed to save the image'], ['معلومة', 'Info'], ['طلب جديد', 'New order'], ['في انتظار الاعتماد', 'Waiting for approval'], ['تم الاعتماد', 'Approved'], ['مستني الاعتماد', 'Waiting for approval'], ['الشغل الشغّال', 'Work in progress'], ['الطلبات المستنية', 'Waiting orders'], ['مفيش طلبات هنا', 'No orders here'], ['مستني تأكيد العميل', 'Waiting for customer'], ['ما اتعتمدش', 'Not approved'], ['اتعتمد', 'Approved'], ['اتسلّم', 'Delivered'], ['مرفوض', 'Rejected'], ['التصميم', 'Design'], ['المونتاج', 'Montage'], ['الحسابات', 'Accounts'], ['التشطيب', 'Finishing'], ['المخازن', 'Warehouse'], ['التسليم', 'Delivery'], ['مستني', 'Waiting'], ['جديد', 'New'], ['شغّال', 'Working'], ['خلص', 'Done'], ['العلب في الفرخ', 'Boxes per sheet'], ['مقاس العلبة', 'Box size']];
+    ['محتاج نت لحفظ الصورة', 'Internet is needed to save the image'], ['معلومة', 'Info'], ['طلب جديد', 'New order'], ['في انتظار الاعتماد', 'Waiting for approval'], ['تم الاعتماد', 'Approved'], ['مستني الاعتماد', 'Waiting for approval'], ['الشغل الشغّال', 'Work in progress'], ['الطلبات المستنية', 'Waiting orders'], ['مفيش طلبات هنا', 'No orders here'], ['مستني تأكيد العميل', 'Waiting for customer'], ['ما اتعتمدش', 'Not approved'], ['اتعتمد', 'Approved'], ['اتسلّم', 'Delivered'], ['مرفوض', 'Rejected'], ['التصميم', 'Design'], ['المونتاج', 'Montage'], ['الحسابات', 'Accounts'], ['التشطيب', 'Finishing'], ['المخازن', 'Warehouse'], ['التسليم', 'Delivery'], ['مستني', 'Waiting'], ['جديد', 'New'], ['شغّال', 'Working'], ['خلص', 'Done'], ['العلب في الفرخ', 'Boxes per sheet'], ['مقاس العلبة', 'Box size'],
+    ['كل صنف بيتعمل له سعره لوحده، والعميل يطلبهم كلهم في طلب واحد (وعرض سعر واحد وأمر شغل واحد).', 'Every item gets its own price, and the customer asks for them all in one request (one quote and one work order).'],
+    ['كمّل بيانات الصنف الأول', 'Fill in the first item first'], ['ضيف صنف واحد على الأقل في السلة', 'Add at least one item to the cart'],
+    ['حذف', 'Delete'], ['الإجمالي', 'Total'], ['أصناف', 'items']];
   const RX = [[/^أقل كمية (\d+) علبة\.$/, 'Minimum quantity is $1 boxes.'], [/^([\d,.]+) جنيه للعلبة × ([\d,]+) علبة$/, '$1 EGP per box × $2 boxes'], [/^([\d,]+) جنيه$/, '$1 EGP'], [/^([\d,]+) علبة$/, '$1 boxes'], [/^([\d,]+) فرخ$/, '$1 sheets'],
     [/^العلب في الفرخ: (\d+) \((\d+) × (\d+)\) على فرخ (.+) سم$/, 'Boxes per sheet: $1 ($2 × $3) on a $4 cm sheet'], [/^عرض العلبة المفرودة: ([\d.]+) سم · طول العلبة في العمود: ([\d.]+) سم$/, 'Unfolded width: $1 cm · column length: $2 cm'],
-    [/^السحبات: ([\d,]+)$/, 'Sheets: $1'], [/^كل مستطيل مرقم.*/, 'Each numbered rectangle is one unfolded box. Boxes next to each other interlock, so each extra box adds little.'], [/^خطأ (.*)$/, 'Error $1'], [/^(\d+) \((\d+) × (\d+)\) على فرخ (.+) سم$/, '$1 ($2 × $3) on a $4 cm sheet'], [/^([\d.]+) × ([\d.]+) × ([\d.]+) سم$/, '$1 × $2 × $3 cm']];
+    [/^السحبات: ([\d,]+)$/, 'Sheets: $1'], [/^الإجمالي: ([\d,]+) جنيه · ([\d,]+) علبة$/, 'Total: $1 EGP · $2 boxes'], [/^كل مستطيل مرقم.*/, 'Each numbered rectangle is one unfolded box. Boxes next to each other interlock, so each extra box adds little.'], [/^خطأ (.*)$/, 'Error $1'], [/^(\d+) \((\d+) × (\d+)\) على فرخ (.+) سم$/, '$1 ($2 × $3) on a $4 cm sheet'], [/^([\d.]+) × ([\d.]+) × ([\d.]+) سم$/, '$1 × $2 × $3 cm']];
   const FR = [[' (من غير صلاحية السعر)', ' (no price permission)']];
   const DICT = new Map(PAIRS.map(p => [p[0], p[1]])), AR = /[\u0600-\u06FF]/, SKIP = {SCRIPT: 1, STYLE: 1, TEXTAREA: 1};
   let LANG = 'ar'; try { LANG = localStorage.getItem('pixel_lang') || 'ar'; } catch (e) {}
