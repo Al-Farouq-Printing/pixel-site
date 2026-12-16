@@ -154,6 +154,7 @@ async function restoreSession() {
 async function loadProfile() {
   let staff = null; try { staff = await getDoc('staff/' + S.uid); } catch (e) {}
   S.admin = String(S.email).toLowerCase() === ADMIN_EMAIL;
+  S.name = staff && staff.name ? String(staff.name) : '';
   S.role = S.admin ? 'admin' : (staff && staff.active !== false && !staff.deleted ? String(staff.role || '') : '');
   let perms = {}; try { const d = await getDoc('config/permissions'); if (d && d.json) perms = JSON.parse(d.json); } catch (e) {}
   const p = perms[S.role];
