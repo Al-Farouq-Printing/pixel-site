@@ -88,6 +88,8 @@ input:focus,select:focus,textarea:focus{border-color:var(--red)!important;box-sh
   <h2>بنود عرض السعر</h2>
   <table class="l" id="lines"></table>
   <label>اسم الشركة / العميل</label><input id="cname" placeholder="شركة ...">
+  <label>اسم المسؤول</label><input id="ccontact">
+  <label>رقم التليفون</label><input id="cphone" type="tel" dir="ltr">
   <label>طريقة الدفع</label><input id="pay" value="آجل ٣٠ يوم">
   <div id="prevWrap" style="margin-top:12px"><div id="prev" style="transform-origin:top right"></div></div>
   <label style="display:flex;gap:8px;align-items:center;margin-top:10px;color:var(--text)"><input type="checkbox" id="stampOn" style="width:auto" checked> بالختم</label>
@@ -190,7 +192,9 @@ function quoteSheet(o) {
     <td style="${td}text-align:center;background:#fbe3d3;font-size:20px;width:15%">${fmt(Math.round(x.unit * x.qty))}</td></tr>`).join('');
   return `<div dir="rtl" style="width:794px;min-height:1123px;background:#fff url(${LH}) top left/794px 1123px no-repeat;color:#000;font-family:'Cairo',Tahoma,Arial,sans-serif;position:relative;overflow:hidden;box-sizing:border-box;padding:196px 58px 190px">
   <div style="position:absolute;top:78px;right:64px;font-size:40px;color:#8e2a86;font-weight:700;padding:6px 30px;border-bottom:2px dotted #c9a3c6">عرض أسعار</div>
-  <table style="width:100%;border-collapse:collapse;font-size:19px"><tr><td style="${td}background:#eee;font-weight:800;width:15%;text-align:center;padding:8px">الاسم</td><td style="${td}padding:8px;font-weight:700">${esc(o.name || '')}</td></tr>
+  <table style="width:100%;border-collapse:collapse;font-size:19px"><tr><td style="${td}background:#eee;font-weight:800;width:22%;text-align:center;padding:8px">الاسم</td><td style="${td}padding:8px;font-weight:700">${esc(o.name || '')}</td></tr>
+  <tr><td style="${td}background:#eee;font-weight:800;text-align:center;padding:8px">اسم المسؤول</td><td style="${td}padding:8px;font-weight:700">${esc(o.contact || '')}</td></tr>
+  <tr><td style="${td}background:#eee;font-weight:800;text-align:center;padding:8px">رقم التليفون</td><td style="${td}padding:8px;font-weight:700">${esc(o.phone || '')}</td></tr>
   <tr><td style="${td}background:#eee;font-weight:800;text-align:center;padding:8px">التاريخ</td><td style="${td}padding:8px;font-weight:700">${dateStr()}</td></tr></table>
   <table style="width:100%;border-collapse:collapse;margin-top:16px"><tr style="background:#eee;font-size:14px;font-weight:700;text-align:center"><td style="${td}padding:8px">الكمية</td><td style="${td}padding:8px">المطلوب</td><td style="${td}padding:8px">سعر الوحدة</td><td style="${td}padding:8px">الاجمالي</td></tr>${rows}</table>
   <div style="position:relative;margin-top:20px;border:1px solid #333;padding:14px 18px;font-size:16px;line-height:2.1;background:rgba(255,255,255,.85)"><b style="font-size:19px">ملاحظات :</b>
@@ -321,7 +325,7 @@ function renderLines() {
   drawPrev();
 }
 const today = () => { const d = new Date(); return `${d.getDate()}/${d.getMonth() + 1}/${d.getFullYear()}`; };
-function sheetHTML() { return quoteSheet({name: $('cname').value, pay: $('pay').value, stamp: $('stampOn').checked, items: LINES}); }
+function sheetHTML() { return quoteSheet({name: $('cname').value, contact: $('ccontact').value, phone: $('cphone').value, pay: $('pay').value, stamp: $('stampOn').checked, items: LINES}); }
 function drawPrev() {
   const p = $('prev'); p.innerHTML = sheetHTML();
   const k = Math.min(1, ($('prevWrap').clientWidth || 360) / 794); p.style.transform = `scale(${k})`; p.style.width = '794px';
@@ -338,7 +342,7 @@ $('imgBtn').onclick = async () => {
   } catch (e) { $('msg').textContent = '❌ ' + e.message; }
 };
 $('prtBtn').onclick = () => { $('printArea').innerHTML = sheetHTML(); window.print(); };
-['cname', 'pay'].forEach(i => $(i).addEventListener('input', drawPrev)); $('stampOn').addEventListener('change', drawPrev);
+['cname', 'ccontact', 'cphone', 'pay'].forEach(i => $(i).addEventListener('input', drawPrev)); $('stampOn').addEventListener('change', drawPrev);
 async function init() {
   try {
     PUB = await loadPublic(); if (PUB.v !== 2) throw new Error('جدول الأسعار بيتحدّث. جرّب بعد شوية.');
@@ -379,7 +383,7 @@ startGate('price', init);
     ['محاولات كتير، استنى شوية', 'Too many attempts, wait a bit'], ['مش مسموح (قواعد Firestore أو صلاحية الحساب)', 'Not allowed (Firestore rules or account permission)'], ['مفيش شريحة سعر للكمية دي.', 'No price tier for this quantity.'],
     ['✔ الطلب اتبعت لتطبيق الفريق واتعمل فولدر للعميل. لما العميل يوافق اضغط "العميل أكد" تحت.', '✔ Order sent to the team app and a customer folder was created. When the customer agrees press "Customer confirmed" below.'],
     ['العميل وافق على الطلب؟ هيتحول لأمر شغل ويروح للمدير.', 'Did the customer agree? It will become a work order and go to the manager.'], ['اتحفظت الصورة ✔', 'Image saved ✔'], ['بجهّز الصورة...', 'Preparing the image...'],
-    ['محتاج نت لحفظ الصورة', 'Internet is needed to save the image'], ['معلومة', 'Info'], ['طلب جديد', 'New order'], ['في انتظار الاعتماد', 'Waiting for approval'], ['تم الاعتماد', 'Approved'], ['مستني الاعتماد', 'Waiting for approval'], ['الشغل الشغّال', 'Work in progress'], ['الطلبات المستنية', 'Waiting orders'], ['مفيش طلبات هنا', 'No orders here'], ['مستني تأكيد العميل', 'Waiting for customer'], ['ما اتعتمدش', 'Not approved'], ['اتعتمد', 'Approved'], ['اتسلّم', 'Delivered'], ['مرفوض', 'Rejected'], ['التصميم', 'Design'], ['المونتاج', 'Montage'], ['الحسابات', 'Accounts'], ['التشطيب', 'Finishing'], ['المخازن', 'Warehouse'], ['التسليم', 'Delivery'], ['مستني', 'Waiting'], ['جديد', 'New'], ['شغّال', 'Working'], ['خلص', 'Done'], ['العلب في الفرخ', 'Boxes per sheet'], ['مقاس العلبة', 'Box size']];
+    ['محتاج نت لحفظ الصورة', 'Internet is needed to save the image'], ['معلومة', 'Info'], ['اسم المسؤول', 'Contact person'], ['رقم التليفون', 'Phone'], ['طلب جديد', 'New order'], ['في انتظار الاعتماد', 'Waiting for approval'], ['تم الاعتماد', 'Approved'], ['مستني الاعتماد', 'Waiting for approval'], ['الشغل الشغّال', 'Work in progress'], ['الطلبات المستنية', 'Waiting orders'], ['مفيش طلبات هنا', 'No orders here'], ['مستني تأكيد العميل', 'Waiting for customer'], ['ما اتعتمدش', 'Not approved'], ['اتعتمد', 'Approved'], ['اتسلّم', 'Delivered'], ['مرفوض', 'Rejected'], ['التصميم', 'Design'], ['المونتاج', 'Montage'], ['الحسابات', 'Accounts'], ['التشطيب', 'Finishing'], ['المخازن', 'Warehouse'], ['التسليم', 'Delivery'], ['مستني', 'Waiting'], ['جديد', 'New'], ['شغّال', 'Working'], ['خلص', 'Done'], ['العلب في الفرخ', 'Boxes per sheet'], ['مقاس العلبة', 'Box size']];
   const RX = [[/^أقل كمية (\d+) علبة\.$/, 'Minimum quantity is $1 boxes.'], [/^([\d,.]+) جنيه للعلبة × ([\d,]+) علبة$/, '$1 EGP per box × $2 boxes'], [/^([\d,]+) جنيه$/, '$1 EGP'], [/^([\d,]+) علبة$/, '$1 boxes'], [/^([\d,]+) فرخ$/, '$1 sheets'],
     [/^العلب في الفرخ: (\d+) \((\d+) × (\d+)\) على فرخ (.+) سم$/, 'Boxes per sheet: $1 ($2 × $3) on a $4 cm sheet'], [/^عرض العلبة المفرودة: ([\d.]+) سم · طول العلبة في العمود: ([\d.]+) سم$/, 'Unfolded width: $1 cm · column length: $2 cm'],
     [/^السحبات: ([\d,]+)$/, 'Sheets: $1'], [/^كل مستطيل مرقم.*/, 'Each numbered rectangle is one unfolded box. Boxes next to each other interlock, so each extra box adds little.'], [/^خطأ (.*)$/, 'Error $1'], [/^(\d+) \((\d+) × (\d+)\) على فرخ (.+) سم$/, '$1 ($2 × $3) on a $4 cm sheet'], [/^([\d.]+) × ([\d.]+) × ([\d.]+) سم$/, '$1 × $2 × $3 cm']];
