@@ -331,17 +331,28 @@ function drawPrev() {
   const k = Math.min(1, ($('prevWrap').clientWidth || 360) / 794); p.style.transform = `scale(${k})`; p.style.width = '794px';
   $('prevWrap').style.height = (1123 * k) + 'px';
 }
+function appBridge() { try { if (window.PixelApp && window.PixelApp.postMessage) return m => window.PixelApp.postMessage(m); if (window.chrome && window.chrome.webview) return m => window.chrome.webview.postMessage(m); } catch (e) {} return null; }
+function blobB64(b) { return new Promise(ok => { const r = new FileReader(); r.onload = () => ok(String(r.result).split(',')[1]); r.readAsDataURL(b); }); }
 function loadH2C() { return window.html2canvas ? Promise.resolve() : new Promise((ok, no) => { const s = document.createElement('script'); s.src = 'https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js'; s.onload = ok; s.onerror = () => no(new Error('محتاج نت لحفظ الصورة')); document.head.appendChild(s); }); }
 $('imgBtn').onclick = async () => {
   try {
     $('msg').textContent = 'بجهّز الصورة...'; await loadH2C(); const el = $('printArea'); el.innerHTML = sheetHTML();
     const cv = await html2canvas(el.firstElementChild, {scale: 2, backgroundColor: '#ffffff', useCORS: true});
-    cv.toBlob(async b => { const f = new File([b], 'pixel-quote.png', {type: 'image/png'});
+    cv.toBlob(async b => { const br = appBridge(); if (br) { br('img:' + await blobB64(b)); $('msg').textContent = ''; return; }
+      const f = new File([b], 'pixel-quote.png', {type: 'image/png'});
       if (navigator.canShare && navigator.canShare({files: [f]})) { try { await navigator.share({files: [f], title: 'عرض أسعار'}); $('msg').textContent = ''; return; } catch (e) {} }
       const a = document.createElement('a'); a.href = URL.createObjectURL(b); a.download = 'pixel-quote.png'; a.click(); $('msg').textContent = 'اتحفظت الصورة ✔'; }, 'image/png');
   } catch (e) { $('msg').textContent = '❌ ' + e.message; }
 };
-$('prtBtn').onclick = () => { $('printArea').innerHTML = sheetHTML(); window.print(); };
+$('prtBtn').onclick = async () => {
+  const br = appBridge();
+  if (!br) { $('printArea').innerHTML = sheetHTML(); window.print(); return; }
+  try {
+    $('msg').textContent = 'بجهّز الملف...'; await loadH2C(); const el = $('printArea'); el.innerHTML = sheetHTML();
+    const cv = await html2canvas(el.firstElementChild, {scale: 2, backgroundColor: '#ffffff', useCORS: true});
+    cv.toBlob(async b => { br('pdf:' + await blobB64(b)); $('msg').textContent = ''; }, 'image/png');
+  } catch (e) { $('msg').textContent = '❌ ' + e.message; }
+};
 ['cname', 'ccontact', 'cphone', 'pay'].forEach(i => $(i).addEventListener('input', drawPrev)); $('stampOn').addEventListener('change', drawPrev);
 async function init() {
   try {
