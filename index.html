@@ -141,6 +141,7 @@ input:focus,select:focus,textarea:focus{border-color:var(--red)!important;box-sh
   </div>
   <div class="card" style="grid-area:fm">
     <h2>Box price calculator · حاسبة سعر العلبة</h2>
+    <div id="prodWrap" style="display:none"><label>Product · نوع المنتج</label><select id="prod"></select></div>
     <label>Paper type · نوع الورق</label><select id="paper"></select>
     <label>Quantity · الكمية</label><input id="qty" type="number" step="100" value="1000">
     <div class="row3">
@@ -240,6 +241,7 @@ function draw(d) {
 
 /* ============ PRICE (calculated on the server) ============ */
 let reqId = 0, tm;
+const custName = () => $('cName').value;
 let PUB = null, LAST = null, S = null, CAN_PRICE = false, CART = [];
 
 /* ============ Firebase (REST): login + Firestore ============ */
@@ -332,6 +334,17 @@ async function startGate(need, ready) {
 async function loadPublic() { const d = await getDoc('config/public'); if (!d || !d.json) throw new Error('جدول الأسعار مش موجود. افتح تطبيق المدير مرة.'); return JSON.parse(d.json); }
 
 /* ===== CALC START: the published table already contains the selling rates (profit folded in per quantity tier) ===== */
+const normName = s => String(s || '').trim().toLowerCase().replace(/\s+/g, ' ');
+const nzv = v => v !== null && v !== undefined && v !== '' && !isNaN(+v);
+// special customers (set by the manager): own profit / own transport, matched by company name
+function custRule() { const n = normName(typeof custName === 'function' ? custName() : ''); return n && PUB && PUB.cust ? (PUB.cust.find(x => x.k === n) || null) : null; }
+// geometry of the chosen product (box type); missing values fall back to the main one
+function geoFor(prod) {
+  const g = Object.assign({}, PUB.geo), p = (PUB.products || []).find(x => x.id === prod);
+  if (p) ['glue', 'tuck', 'cap_gap', 'glue_gap', 'margin'].forEach(k => { if (nzv(p[k])) g[k] = +p[k]; });
+  return g;
+}
+function syncTongues() { const g = geoFor($('prod') ? $('prod').value : ''); $('lg').value = g.glue / 10; $('lt').value = g.tuck / 10; }
 // Montage (the owner's method). Sizes in mm.
 function montage(L, W, H, sh, g0) {
   const g = g0 || PUB.geo, t = 2 * (L + W) + g.glue, p = H + W + g.tuck, extra = W + g.tuck;
@@ -355,7 +368,9 @@ function calcPublic(i) {
   const t = c.tiers.find(x => qty >= x.from && (x.to === null || x.to === undefined || qty <= x.to));
   if (!t) return {error: 'مفيش شريحة سعر للكمية دي.'};
   const k = t.r, plates = col.plates, cr = t.coat[coat.id], svcIds = String(i.svc || '').split(',').map(x => x.trim()).filter(x => t.svc[x]);
-  const g = Object.assign({}, c.geo);                            // custom tongues (cm) override the published ones
+  const rule = custRule(), ti = c.tiers.indexOf(t), mult = rule && rule.mult && nzv(rule.mult[ti]) ? +rule.mult[ti] : 1;   // this customer's own profit
+  const ov = (t.cp && t.cp[col.id]) || {};                         // per printing option overrides: zinc price / print price / pantone extra
+  const g = geoFor(i.prod);                                      // custom tongues (cm) override the published ones
   if (+i.lg > 0) g.glue = +i.lg * 10;
   if (+i.lt > 0) g.tuck = +i.lt * 10;
   let sheets = c.sheets;                                         // custom sheet: priced like the smallest standard sheet that covers it
@@ -373,28 +388,41 @@ function calcPublic(i) {
     const M0 = qty / ups + r.makeready + Math.ceil(qty / ups * r.waste_pct / 100);   // sheets (سحبات)
     const M = Math.max(M0, r.min_sheets);                                           // minimum run
     const K = t.ton[paper.id] * SL * SW * paper.gsm / 1e10;                         // price of one sheet
-    let total = M * K + plates * sr.plate + M * sr.print_per_colour * plates + (col.pantone ? plates * k.pantone_extra : 0)
-      + (coat.type === 'area' ? SL * SW * cr.rate / r.area_div * M : M * cr.by[sh.id])
+    // zinc plates: price per colour on this sheet, or the manager's own total for this printing option
+    const plateCost = ov.plate && nzv(ov.plate[sh.id]) ? +ov.plate[sh.id] : plates * sr.plate;
+    // printing: the sheet rate is for 4 colours (as in the Excel); fewer colours cost proportionally less, or the manager's own price per sheet
+    const printCost = ov.print && nzv(ov.print[sh.id]) ? M * ov.print[sh.id] : M * sr.print_per_colour * plates / 4;
+    const panCost = col.pantone ? (nzv(ov.pan) ? +ov.pan : plates * k.pantone_extra) : 0;
+    let total = M * K + plateCost + printCost + panCost
+      + (coat.type === 'area' ? SL * SW * cr.rate / r.area_div * M : M * (cr.by[sh.id] || 0))
       + sr.die_tool + M * sr.die_per_sheet + Math.max(qty, r.min_glue) * k.glue_per_box;
     for (const id of svcIds) total += t.svc[id][sh.id].tool + t.svc[id][sh.id].per * M;
-    if (c.transport_on && i.tr && String(i.tr) !== '0') total += k.transport;
+    if (!c.transport && c.transport_on && i.tr && String(i.tr) !== '0') total += k.transport || 0;   // old published table
     if (!best || total < best.total - 1e-9 || (Math.abs(total - best.total) <= 1e-9 && ups > best.ups)) best = {total, ups, sh, im};
   }
   if (!best) return {error: 'المقاس ده مش داخل على الفروخ المتاحة.'};
-  const unit = Math.ceil(best.total / qty * 100 - 1e-9) / 100;
-  return {qty, unit, price: Math.round(unit * qty), ups: best.ups, layout: Object.assign({sheet: best.sh}, best.im), geo: g};
+  let unit = Math.ceil(best.total * mult / qty * 100 - 1e-9) / 100, price = Math.round(unit * qty), trAmt = 0;
+  if (c.transport && c.transport_on && i.tr && String(i.tr) !== '0') {
+    // transport is a selling amount: fixed, a % of the order price, or both (a special customer can have his own)
+    const tr = rule && rule.tr && rule.tr.mode ? rule.tr : c.transport;
+    if (tr.mode === 'fixed' || tr.mode === 'both') trAmt += +tr.price || 0;
+    if (tr.mode === 'pct' || tr.mode === 'both') trAmt += price * (+tr.pct || 0) / 100;
+    if (trAmt > 0) { unit = Math.ceil((price + trAmt) / qty * 100 - 1e-9) / 100; price = Math.round(unit * qty); }
+  }
+  return {qty, unit, price, transport: Math.round(trAmt), ups: best.ups, layout: Object.assign({sheet: best.sh}, best.im), geo: g};
 }
 /* ===== CALC END ===== */
 
+$('cName').addEventListener('input', () => { if (PUB) later(); });
 async function init() {
   try {
     PUB = await loadPublic();
     if (PUB.v !== 2) throw new Error('جدول الأسعار بيتحدّث. جرّب بعد شوية.');
-    CFG = PUB.geo; $('lg').value = PUB.geo.glue / 10; $('lt').value = PUB.geo.tuck / 10;
-    $('nkMode').onchange = () => { const man = $('nkMode').value === 'manual'; ['lg', 'lt', 'net'].forEach(id => $(id).readOnly = !man); if (!man) { $('lg').value = PUB.geo.glue / 10; $('lt').value = PUB.geo.tuck / 10; } run(); };
+    CFG = PUB.geo; syncTongues();
+    $('nkMode').onchange = () => { const man = $('nkMode').value === 'manual'; ['lg', 'lt', 'net'].forEach(id => $(id).readOnly = !man); if (!man) { syncTongues(); } run(); };
     $('sheetMode').onchange = () => { $('customSheet').style.display = $('sheetMode').value === 'custom' ? '' : 'none'; run(); };
     const fill = (id, list, sel) => $(id).innerHTML = list.map(x => `<option value="${esc(x.id)}"${x.id === sel ? ' selected' : ''}>${esc(x.name)}</option>`).join('');
-    fill('paper', PUB.papers); fill('colors', PUB.colors, 'cmyk4'); fill('coat', PUB.coat);
+    fill('paper', PUB.papers); if ($('prod')) { fill('prod', PUB.products || []); $('prodWrap').style.display = (PUB.products || []).length > 1 ? '' : 'none'; $('prod').onchange = () => { if ($('nkMode').value !== 'manual') syncTongues(); }; } fill('colors', PUB.colors, 'cmyk4'); fill('coat', PUB.coat);
     $('svc').innerHTML = PUB.services.map(x => `<label><input type="checkbox" value="${esc(x.id)}"> ${esc(x.name)}</label>`).join('');
     $('trWrap').style.display = PUB.transport_on ? '' : 'none';
     $('qty').min = PUB.min_qty;
@@ -410,7 +438,7 @@ function refreshSend() {
 function specFromForm() {
   const sel = id => { const o = $(id).options[$(id).selectedIndex]; return o ? (o.dataset.orig || o.text) : ''; };
   const checked = [...document.querySelectorAll('#svc input:checked')];
-  return {l: +$('l').value, w: +$('w').value, h: +$('h').value, lg: +$('lg').value, lt: +$('lt').value, nk: $('nkMode').value, nkx: +(($('net').value.match(/[\d.]+/g) || [])[0] || 0), nky: +(($('net').value.match(/[\d.]+/g) || [])[1] || 0), cw: $('sheetMode').value === 'custom' ? +$('cw').value : 0, ch: $('sheetMode').value === 'custom' ? +$('ch').value : 0, qty: Math.floor(+$('qty').value), paper: $('paper').value, colors: $('colors').value, coat: $('coat').value,
+  return {prod: $('prod') ? $('prod').value : '', l: +$('l').value, w: +$('w').value, h: +$('h').value, lg: +$('lg').value, lt: +$('lt').value, nk: $('nkMode').value, nkx: +(($('net').value.match(/[\d.]+/g) || [])[0] || 0), nky: +(($('net').value.match(/[\d.]+/g) || [])[1] || 0), cw: $('sheetMode').value === 'custom' ? +$('cw').value : 0, ch: $('sheetMode').value === 'custom' ? +$('ch').value : 0, qty: Math.floor(+$('qty').value), paper: $('paper').value, colors: $('colors').value, coat: $('coat').value,
     svc: checked.map(i => i.value).join(','), tr: $('tr') && $('tr').checked ? 1 : 0,
     labels: {paper: sel('paper'), colors: sel('colors'), coat: sel('coat'), svc: checked.map(i => (i.parentElement.dataset.orig || i.parentElement.textContent).trim()), delivery: $('tr') && $('tr').checked}};
 }
@@ -491,7 +519,7 @@ async function sendOrder() {
 
 async function run() {
   const id = ++reqId, q = {};
-  ['paper', 'qty', 'l', 'w', 'h', 'colors', 'coat', 'lg', 'lt'].forEach(i => q[i] = $(i).value);
+  ['paper', 'qty', 'l', 'w', 'h', 'colors', 'coat', 'lg', 'lt', 'prod'].forEach(i => q[i] = $(i) ? $(i).value : '');
   const cu = $('sheetMode').value === 'custom'; q.cw = cu ? $('cw').value : ''; q.ch = cu ? $('ch').value : '';
   q.nk = $('nkMode').value; { const m = ($('net').value.match(/[\d.]+/g) || []); q.nkx = q.nk === 'manual' ? (m[0] || '') : ''; q.nky = q.nk === 'manual' ? (m[1] || '') : ''; }
   q.svc = [...document.querySelectorAll('#svc input:checked')].map(i => i.value).join(',');
@@ -589,7 +617,7 @@ $('art').addEventListener('change', e => {
 });
 $('artMode').addEventListener('input', box3d);
 const later = () => { box3d(); clearTimeout(tm); tm = setTimeout(run, 350); };
-['paper', 'qty', 'l', 'w', 'h', 'colors', 'coat', 'lg', 'lt', 'cw', 'ch', 'net'].forEach(i => $(i).addEventListener('input', later));
+['paper', 'qty', 'l', 'w', 'h', 'colors', 'coat', 'lg', 'lt', 'cw', 'ch', 'net', 'prod'].forEach(i => $(i).addEventListener('input', later));
 $('svc').addEventListener('input', later);
 if ($('tr')) $('tr').addEventListener('input', later);
 $('cName').addEventListener('input', refreshSend);
